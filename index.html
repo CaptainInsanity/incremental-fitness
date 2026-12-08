@@ -55,6 +55,7 @@ h1 b{color:var(--red)}
     <a href="#log" data-page="log">Log workout</a>
     <a href="#progress" data-page="progress">Progress</a>
     <a href="#challenges" data-page="challenges">Challenges<span class="badge" id="chBadge" hidden></span></a>
+    <a href="#integrations" data-page="integrations">Integrations</a>
     <a href="#setup" data-page="setup">Setup</a>
   </nav>
 </header>
@@ -247,6 +248,25 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   </div>
 </section>
 
+<!-- ================= INTEGRATIONS ================= -->
+<style>
+.integ{display:grid;gap:16px}
+.ihead{display:flex;gap:14px;align-items:flex-start}
+.ilogo{flex:none;width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;color:#fff;background:linear-gradient(135deg,#7a4b1e,#c8952e)}
+.ilogo.soon{background:var(--soft);color:var(--muted)}
+.ihead h2{margin:0 0 4px}
+.path{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px 12px;background:var(--soft);border-radius:10px;font-size:14px}
+.path code{overflow-wrap:anywhere;flex:1 1 260px}
+.steps{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14px}
+.steps li{margin:3px 0}
+.fcprev table{min-width:520px}
+.fcprev select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);font-size:15px;max-width:240px}
+.fcacts{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+</style>
+<section class="page" id="page-integrations" hidden>
+  <div class="integ" id="integList"></div>
+</section>
+
 <!-- ================= SETUP ================= -->
 <style>
 .exform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:end}
@@ -368,6 +388,7 @@ function clean(s) {
   s.draft = Array.isArray(s.draft) ? s.draft.filter(d => d && d.exId) : [];
   s.difficulty = s.difficulty && typeof s.difficulty === 'object' ? { ...s.difficulty } : {};
   s.claimed = Array.isArray(s.claimed) ? s.claimed : [];
+  s.integrations = s.integrations && typeof s.integrations === 'object' ? s.integrations : {};
   s.rev = +s.rev || 0; s.name = typeof s.name === 'string' ? s.name : '';
   return s;
 }
@@ -452,7 +473,7 @@ function confetti(n, accent) {
 function afterXp(before) { const after = levelInfo(totalXp(S)).level; if (after > before) celebrate(before, after); return after > before; }
 
 /* ---------- pages ---------- */
-const PAGES = ['log', 'progress', 'challenges', 'setup'];
+const PAGES = ['log', 'progress', 'challenges', 'integrations', 'setup'];
 function route() {
   let p = location.hash.slice(1);
   if (!PAGES.includes(p)) { p = EX.length ? 'log' : 'setup'; try { history.replaceState(null, '', '#' + p); } catch (e) {} }
@@ -663,6 +684,182 @@ async function checkChallenges() {
   changed(); afterXp(before); claiming = false;
 }
 
+/* ---------- INTEGRATIONS ---------- */
+// Each integration is one entry here: an id, a name, a blurb and a render(el) that builds its card.
+// To add another integration later, add another entry to this list.
+const INTEGRATIONS = [];
+
+// Reads Lua table literals, as World of Warcraft writes addon SavedVariables files.
+function parseLua(src) {
+  let i = 0;
+  const ws = () => { for (;;) { while (i < src.length && /\s/.test(src[i])) i++; if (src.startsWith('--', i)) { while (i < src.length && src[i] !== '\n') i++; } else break; } };
+  const fail = () => { throw new Error('Unexpected text at position ' + i); };
+  function str() {
+    const q = src[i++]; let out = '';
+    while (i < src.length && src[i] !== q) {
+      if (src[i] === '\\') {
+        i++; const e = src[i];
+        if (/\d/.test(e)) { const m = /^\d{1,3}/.exec(src.slice(i, i + 3)); out += String.fromCharCode(+m[0]); i += m[0].length; }
+        else { out += e === 'n' ? '\n' : e === 't' ? '\t' : e === 'r' ? '\r' : e; i++; }
+      } else out += src[i++];
+    }
+    i++; return out;
+  }
+  function val() {
+    ws(); const c = src[i];
+    if (c === '{') return table();
+    if (c === '"' || c === "'") return str();
+    for (const [w, v] of [['true', true], ['false', false], ['nil', null]]) if (src.startsWith(w, i) && !/\w/.test(src[i + w.length] || '')) { i += w.length; return v; }
+    const m = /^-?(?:0x[0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|inf|nan)/.exec(src.slice(i, i + 64));
+    if (m) { i += m[0].length; const n = Number(m[0]); return Number.isFinite(n) ? n : 0; }
+    fail();
+  }
+  function table() {
+    i++; const obj = {}, arr = [];
+    for (;;) {
+      ws(); if (i >= src.length) fail();
+      if (src[i] === '}') { i++; break; }
+      if (src[i] === '[' && src[i + 1] !== '[') { i++; const k = val(); ws(); if (src[i++] !== ']') fail(); ws(); if (src[i++] !== '=') fail(); obj[k] = val(); }
+      else { const m = /^([A-Za-z_]\w*)\s*=(?!=)/.exec(src.slice(i, i + 120)); if (m) { i += m[0].length; obj[m[1]] = val(); } else arr.push(val()); }
+      ws(); if (src[i] === ',' || src[i] === ';') i++;
+    }
+    if (arr.length && !Object.keys(obj).length) return arr;
+    arr.forEach((v, k) => { obj[k + 1] = v; }); return obj;
+  }
+  const out = {};
+  for (;;) { ws(); if (i >= src.length) break; const m = /^([A-Za-z_]\w*)\s*=/.exec(src.slice(i, i + 120)); if (!m) fail(); i += m[0].length; out[m[1]] = val(); }
+  return out;
+}
+
+/* ----- FitCraft (World of Warcraft addon) ----- */
+const FC_NAMES = { pushups: 'Push-ups', situps: 'Sit-ups', squats: 'Squats', jacks: 'Jumping jacks', burpees: 'Burpees', climbers: 'Mountain climbers', plank: 'Plank', wallsit: 'Wall sit' };
+const FC_TIMED = { plank: true, wallsit: true };
+const FC_IGNORE = { water: true, eyes: true };
+let fcPreview = null;
+const fcState = () => (S.integrations ||= {}).fitcraft ||= { map: {}, last: null, lastImport: null };
+const norm = t => String(t).toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
+function fcTotals(parsed) {
+  // The account file (FitCraftAccountDB) holds every character. Older FitCraft versions also left
+  // duplicate entries per character ("Name-" and "Name-Realm"), so take the highest total seen for
+  // each exercise per character name before adding characters together.
+  const acc = parsed.FitCraftAccountDB, per = parsed.FitCraftDB, byChar = {};
+  const custom = {};
+  if (acc && acc.chars) {
+    for (const e of Object.values(acc.exercises || {})) if (e && typeof e === 'object' && e.name) custom[e.key || ('custom' + e.id)] = e.name;
+    for (const [k, c] of Object.entries(acc.chars)) {
+      if (!c || typeof c !== 'object') continue;
+      const name = String(c.name || k.split('-')[0]).trim(), t = byChar[name] ||= {};
+      for (const [ex, n] of Object.entries(c.totals || {})) t[ex] = Math.max(t[ex] || 0, +n || 0);
+    }
+  } else if (per && per.totals) byChar['this character'] = { ...per.totals };
+  else return null;
+  const total = {};
+  for (const t of Object.values(byChar)) for (const [ex, n] of Object.entries(t)) if (!FC_IGNORE[ex]) total[ex] = (total[ex] || 0) + n;
+  return { total, chars: Object.keys(byChar).filter(n => Object.keys(byChar[n]).some(ex => !FC_IGNORE[ex] && byChar[n][ex] > 0)).length, account: !!acc, custom };
+}
+const fcLabel = (k, custom) => FC_NAMES[k] || custom[k] || k;
+const fcAmount = (k, n) => FC_TIMED[k] ? Math.round(n / 60 * 100) / 100 : n;   // seconds become minutes
+function fcGuess(k, custom) {
+  const st = fcState(); if (st.map[k] && (st.map[k] === 'skip' || exById(st.map[k]))) return st.map[k];
+  const want = [norm(k), norm(fcLabel(k, custom))];
+  const hit = EX.find(e => want.includes(norm(e.name)));
+  return hit ? hit.id : 'new';
+}
+function renderFitCraft(el) {
+  const st = fcState(), p = fcPreview;
+  let body = `<div class="ihead"><div class="ilogo">FC</div><div><h2>FitCraft</h2><div class="muted">World of Warcraft addon. Turns the exercises FitCraft prompted you to do in game into a workout here.</div></div></div>
+    <ol class="steps"><li>In WoW, type <b>/reload</b> or log out, so FitCraft saves your totals.</li>
+    <li>Click <b>Choose FitCraft file</b> and open the account-wide file. Paste the folder into the file window's address bar to get there fast:</li></ol>
+    <div class="path"><code id="fcPath">C:\\Program Files (x86)\\World of Warcraft\\_forever_\\WTF\\Account</code><button class="btn" id="fcCopy" type="button">Copy</button></div>
+    <div class="muted" style="font-size:14px">Then open your account folder, then <b>SavedVariables</b>, and pick <b>FitCraft.lua</b>. Use <code>_retail_</code> or <code>_classic_</code> in place of <code>_forever_</code> if you play another version.</div>
+    <div class="fcacts"><button class="btn go" id="fcPick" type="button">Choose FitCraft file</button><input type="file" id="fcFile" accept=".lua" hidden>
+    <span class="muted" style="font-size:14px">${st.lastImport ? 'Last imported ' + esc(new Date(st.lastImport).toLocaleString()) : 'Not imported yet'}</span></div>`;
+  if (p) {
+    const rows = Object.keys(p.total).filter(k => p.total[k] - (st.last?.[k] || 0) > 0).sort((a, b) => fcLabel(a, p.custom).localeCompare(fcLabel(b, p.custom)));
+    if (!rows.length) body += `<p class="empty" style="margin-top:14px">Nothing new since your last import. Do some FitCraft exercises, /reload, and import again.</p>`;
+    else {
+      const first = !st.last;
+      body += `<div class="fcprev" style="margin-top:16px"><h3>${first ? `Found ${p.chars} character${p.chars === 1 ? '' : 's'} with FitCraft exercises` : 'New since your last import'}</h3><div class="tscroll"><table><thead><tr><th>FitCraft</th><th class="n">Amount</th><th>Counts as</th><th class="n">XP</th></tr></thead><tbody>` +
+        rows.map(k => {
+          const raw = p.total[k] - (st.last?.[k] || 0), a = fcAmount(k, raw), g = p.map[k];
+          const opts = sortedEx().map(e => `<option value="${esc(e.id)}"${g === e.id ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
+          const ex = exById(g), xp = ex ? xpOf(a, diffOf(S, ex.id)) : g === 'new' ? xpOf(a, 1) : 0;
+          return `<tr data-k="${esc(k)}"><td>${esc(fcLabel(k, p.custom))}</td><td class="n">${FC_TIMED[k] ? `${esc(amt(a))} min <span class="muted">(${fmt(raw)} s)</span>` : fmt(raw)}</td>
+            <td><select data-fcmap>${opts}<option value="new"${g === 'new' ? ' selected' : ''}>+ Create "${esc(fcLabel(k, p.custom))}"</option><option value="skip"${g === 'skip' ? ' selected' : ''}>Don't count</option></select></td><td class="n xp">${g === 'skip' ? '0' : '+' + fmt(xp)}</td></tr>`;
+        }).join('') + `</tbody></table></div>
+        <div class="fcacts">${first
+          ? `<button class="btn go" id="fcImport" type="button">Import all of it</button><button class="btn" id="fcFresh" type="button">Start from now instead</button><span class="muted" style="font-size:14px">"Start from now" skips everything already recorded and only counts new exercises next time.</span>`
+          : `<button class="btn go" id="fcImport" type="button">Add as today's workout</button><button class="btn" id="fcCancel" type="button">Cancel</button>`}</div></div>`;
+    }
+  }
+  el.innerHTML = body;
+}
+async function createExercise(name, unit) {
+  if (!fs) return null;
+  const existing = EX.find(e => norm(e.name) === norm(name)); if (existing) return existing.id;
+  const ref = F.doc(F.collection(fs, 'exercises'));
+  await F.setDoc(ref, { name, unit, desc: 'Added by the FitCraft import.', link: '', updatedBy: me, updatedAt: Date.now() });
+  EX.push({ id: ref.id, name, unit, desc: 'Added by the FitCraft import.', link: '' });
+  return ref.id;
+}
+async function fcApply(countIt) {
+  const st = fcState(), p = fcPreview; if (!p) return;
+  const keys = Object.keys(p.total).filter(k => p.total[k] - (st.last?.[k] || 0) > 0);
+  const items = [];
+  if (countIt) {
+    if (keys.some(k => p.map[k] === 'new') && !fs) { toast("Creating new exercises needs the online connection. Pick existing ones or try again in a moment."); return; }
+    try {
+      for (const k of keys) {
+        let id = p.map[k]; if (id === 'skip') continue;
+        if (id === 'new') { id = await createExercise(fcLabel(k, p.custom), FC_TIMED[k] ? 'minutes' : 'reps'); p.map[k] = id; }
+        const ex = exById(id); if (!ex) continue;
+        const a = fcAmount(k, p.total[k] - (st.last?.[k] || 0)), df = diffOf(S, ex.id);
+        const same = items.find(x => x.exId === ex.id);
+        if (same) { same.amount = Math.round((same.amount + a) * 100) / 100; same.xp = xpOf(same.amount, df); }
+        else items.push({ exId: ex.id, name: ex.name, unit: ex.unit, amount: a, diff: df, xp: xpOf(a, df) });
+      }
+    } catch (e) { console.warn(e); toast("Couldn't create the new exercises. Try again in a moment."); return; }
+  }
+  for (const k of keys) if (p.map[k]) st.map[k] = p.map[k];
+  st.last = { ...p.total }; st.lastImport = Date.now(); fcPreview = null;
+  const before = levelInfo(totalXp(S)).level;
+  const xp = items.reduce((t, x) => t + x.xp, 0);
+  if (items.length && xp > 0) S.sessions.push({ id: 'fc' + Date.now().toString(36), date: todayStr(), items, xp, source: 'fitcraft', loggedAt: Date.now() });
+  changed();
+  if (!countIt) toast("Done. From now on, only new FitCraft exercises will be imported.");
+  else if (!afterXp(before)) toast(items.length ? `Imported from FitCraft! +${fmt(xp)} XP` : 'Nothing was counted.');
+  checkChallenges();
+}
+INTEGRATIONS.push({ id: 'fitcraft', render: renderFitCraft });
+INTEGRATIONS.push({ id: 'soon', render: el => { el.innerHTML = `<div class="ihead"><div class="ilogo soon">+</div><div><h2>More integrations</h2><div class="muted">Other apps and trackers can plug in here: step counters, running apps, smartwatches or other game addons. Ask for the one you want.</div></div></div>`; } });
+function renderIntegrations() {
+  const list = $('integList');
+  if (!list.children.length) list.innerHTML = INTEGRATIONS.map(it => `<div class="panel" data-integ="${it.id}" style="margin:0"></div>`).join('');
+  for (const it of INTEGRATIONS) it.render(list.querySelector(`[data-integ="${it.id}"]`));
+}
+$('integList').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'fcPick') $('fcFile').click();
+  else if (b.id === 'fcCopy') { try { await navigator.clipboard.writeText($('fcPath').textContent); toast('Folder copied. Paste it into the file window.'); } catch (err) { toast("Couldn't copy."); } }
+  else if (b.id === 'fcImport') { b.disabled = true; await fcApply(true); }
+  else if (b.id === 'fcFresh') await fcApply(false);
+  else if (b.id === 'fcCancel') { fcPreview = null; renderIntegrations(); }
+});
+$('integList').addEventListener('change', async e => {
+  if (e.target.id === 'fcFile') {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const t = fcTotals(parseLua(await f.text()));
+      if (!t) { toast("That file doesn't have FitCraft totals in it. Pick FitCraft.lua from SavedVariables."); return; }
+      if (!t.account) toast("That's one character's file. For all your characters, pick FitCraft.lua from the account's SavedVariables folder.");
+      t.map = {}; for (const k of Object.keys(t.total)) t.map[k] = fcGuess(k, t.custom);
+      fcPreview = t; renderIntegrations();
+    } catch (err) { console.warn(err); toast("Couldn't read that file. Make sure it's FitCraft.lua."); }
+  } else if (e.target.matches('[data-fcmap]')) {
+    fcPreview.map[e.target.closest('tr').dataset.k] = e.target.value; renderIntegrations();
+  }
+});
+
 /* ---------- SETUP page ---------- */
 let editing = null;
 function resetExForm() {
@@ -741,7 +938,7 @@ $('reset').onclick = async () => {
 };
 
 /* ---------- rendering + saving ---------- */
-function renderAll() { route(); renderChip(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderChallenges(); renderSetup(); }
+function renderAll() { route(); renderChip(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderChallenges(); renderIntegrations(); renderSetup(); }
 function changed() { S.rev++; saveLocal(); push(); renderAll(); }
 
 /* ---------- online: Firebase ---------- */
