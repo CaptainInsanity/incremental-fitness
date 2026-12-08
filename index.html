@@ -159,6 +159,12 @@ h3{margin:18px 0 8px;font-size:16px}
 .race{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:center}
 @media(max-width:760px){.race{grid-template-columns:1fr}}
 .trackfig svg{width:100%;height:auto;display:block}
+.call{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-left:4px solid var(--red);border-radius:10px;padding:12px 14px;margin:4px 0 16px}
+.call svg{flex:none;width:26px;height:26px;color:var(--red);margin-top:2px}
+.call b{font-size:13px;color:var(--muted);font-weight:600}
+.call p{margin:2px 0 0;font-size:17px;font-weight:600;line-height:1.35}
+.call.fresh p{animation:callIn .5s ease-out}
+@keyframes callIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .runner{transition:transform .9s cubic-bezier(.3,.8,.3,1)}
 .runner text{font:800 13px "Barlow Condensed",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .lapList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -208,6 +214,8 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   </div>
   <div class="panel">
     <div class="racehd"><h2>This week's race</h2><span class="muted" id="raceSub"></span></div>
+    <div class="call" id="call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <div><b id="callWho"></b><p id="callText"></p></div></div>
     <div class="race">
       <div class="trackfig"><svg id="track" viewBox="0 0 600 300" role="img" aria-label="Running track showing each player's progress this week"></svg></div>
       <div class="laps">
@@ -601,10 +609,63 @@ function trackPoint(frac, r) {
   return [150 + d, 150 + r];
 }
 const stadium = r => `M150 ${150 - r}H450A${r} ${r} 0 0 1 450 ${150 + r}H150A${r} ${r} 0 0 1 150 ${150 - r}Z`;
+/* ----- race commentary: a new line whenever any runner moves ----- */
+const LS_CALL = 'incrementalFitness.raceCall';
+const CASTERS = ['Chip Hurdleson', 'Dee "Deadlift" Crankshaw', 'Marv Sprintwell', 'Patty Pacer'];
+const oneOf = a => a[Math.floor(Math.random() * a.length)];
+function spot(wxp) {
+  const f = (wxp % LAP) / LAP;
+  return f < .12 ? 'the home straight' : f < .38 ? 'the first bend' : f < .63 ? 'the back straight' : f < .88 ? 'the final bend' : 'the home straight';
+}
+function makeCall(prev, rs) {
+  const left = 7 - new Date().getDay(), L = r => Math.floor(r.wxp / LAP);
+  const events = [];
+  if (prev) rs.forEach((r, i) => {
+    const p = prev[r.id];
+    if (!p) { events.push({ w: 3, t: oneOf([`And ${r.name} has entered the stadium! Fresh legs on the track!`, `Here comes ${r.name}, stepping up to the line. The crowd is on its feet!`, `${r.name} joins the race! Nobody saw that coming.`]) }); return; }
+    if (r.wxp <= p.wxp) return;
+    const d = Math.round(r.wxp - p.wxp);
+    if (p.rank > i) {
+      const passed = rs.slice(i + 1).find(o => prev[o.id] && prev[o.id].rank < p.rank);
+      if (passed) events.push({ w: 5, t: oneOf([`${r.name} blows past ${passed.name} on ${spot(r.wxp)}! What a move!`, `OVERTAKE! ${r.name} slips by ${passed.name} and doesn't look back!`, `${passed.name} never saw it coming. ${r.name} takes the spot on ${spot(r.wxp)}!`]) });
+    }
+    if (L(r) > Math.floor(p.wxp / LAP)) events.push({ w: 4, t: L(r) === 1
+      ? oneOf([`${r.name} completes the first lap! The legs are warm now, folks.`, `Lap one in the books for ${r.name}!`])
+      : oneOf([`${r.name} crosses the line to finish lap ${L(r)}! The crowd goes wild!`, `That's lap ${L(r)} for ${r.name}. Absolute machine.`, `Ding ding! ${r.name} rings the bell on lap ${L(r)}!`]) });
+    events.push({ w: 1, t: oneOf([`${r.name} picks up the pace with ${d} more XP, now cruising along ${spot(r.wxp)}.`, `A burst of ${d} XP from ${r.name}! Look at that stride on ${spot(r.wxp)}!`, `${r.name} digs deep for ${d} XP. You love to see it.`]) });
+  });
+  const status = [];
+  if (!rs.length) status.push(oneOf(['The stadium is quiet... the starting line awaits its first brave soul.', "Not a single runner on the track yet. The hot dog guy is getting bored.", 'Empty lanes as far as the eye can see. Who wants it?']));
+  else if (rs.length === 1) status.push(oneOf([`${rs[0].name} is out there all alone. Where's the competition?`, `It's a one-person race and ${rs[0].name} is winning it. Hard to argue with that.`, `${rs[0].name} has the whole track to themselves. Someone get out there!`]));
+  else {
+    const [a, b] = rs, gap = Math.round(a.wxp - b.wxp), last = rs[rs.length - 1];
+    if (gap < 25) status.push(oneOf([`It's neck and neck! Only ${gap} XP between ${a.name} and ${b.name}!`, `${b.name} is right on ${a.name}'s heels. You could throw a towel over them!`, `Photo finish territory up front: ${a.name} and ${b.name}, ${gap} XP apart.`]));
+    else if (gap > 150) status.push(oneOf([`${a.name} is running away with this one, ${gap} XP clear of the field.`, `Is anyone going to challenge ${a.name}? That lead is ${gap} XP and growing.`, `${a.name} is ${Math.floor(gap / LAP)} lap${Math.floor(gap / LAP) === 1 ? '' : 's'} up. ${b.name} needs a miracle.`]));
+    else status.push(oneOf([`${a.name} leads with ${b.name} giving chase, ${gap} XP back.`, `${a.name} holds the front of the pack, but ${b.name} is lurking.`, `A healthy lead for ${a.name}. Plenty of race left, though.`]));
+    if (Math.random() < .5) status.push(oneOf([`${last.name} brings up the rear, but don't count them out.`, `Keep an eye on ${last.name}, the comeback kid.`, `${last.name} is pacing themselves. Or napping. Hard to tell.`]));
+  }
+  if (rs.length && left <= 2) status.push(left === 1 ? `Final day of the week! ${rs[0].name} can almost taste the trophy.` : `Two days left, and ${rs[0].name} has one hand on the trophy.`);
+  const top = events.sort((x, y) => y.w - x.w)[0];
+  return top ? [top.t, Math.random() < .5 ? status[0] : ''].filter(Boolean).join(' ') : status.slice(0, 2).join(' ');
+}
+let raceReady = false;   // wait until every runner has loaded, or the first load looks like a stampede of new runners
+function showCall(rs) {
+  if (!raceReady) { const sv = lsGet(LS_CALL, null); $('callWho').textContent = sv ? sv.who : CASTERS[0]; $('callText').textContent = sv ? sv.text : 'Warming up the microphone…'; return; }
+  const wk = weekStart(), sig = wk + '|' + rs.map(r => r.id + ':' + Math.round(r.wxp) + ':' + r.name).join(',');
+  let saved = lsGet(LS_CALL, null), fresh = false;
+  if (!saved || saved.sig !== sig) {
+    const prev = saved && saved.week === wk ? saved.state : null;
+    saved = { sig, week: wk, who: oneOf(CASTERS), text: makeCall(prev, rs), state: Object.fromEntries(rs.map((r, i) => [r.id, { wxp: r.wxp, rank: i }])) };
+    lsSet(LS_CALL, saved); fresh = true;
+  }
+  $('callWho').textContent = saved.who; $('callText').textContent = saved.text;
+  if (fresh) { const c = $('call'); c.classList.remove('fresh'); void c.offsetWidth; c.classList.add('fresh'); }
+}
 function renderRace() {
   const runners = (S.name.trim() ? [{ id: me || 'me', name: S.name, wxp: weekXp(S), mine: true }] : [])
     .concat(others().map(p => ({ id: p.id, name: p.name, wxp: weekXp(clean(p.state)) })))
     .filter(r => r.wxp > 0).sort((a, b) => b.wxp - a.wxp);
+  showCall(runners);
   let ci = 0; for (const r of runners) r.color = r.mine ? '#e03a2f' : RUNNER_COLORS[ci++ % RUNNER_COLORS.length];
   const ws = weekStart(), [y, m, d] = ws.split('-').map(Number), left = 7 - new Date().getDay();
   $('raceSub').textContent = `Week of ${new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${left === 1 ? 'last day' : left + ' days left'}`;
@@ -1047,7 +1108,7 @@ async function push() {
     uid = auth.currentUser.uid; F = Fs; fs = Fs.getFirestore(app);
   } catch (e) {
     console.warn('Online features unavailable', e);
-    setSync('warn', 'Saved in this browser · leaderboard offline');
+    setSync('warn', 'Saved in this browser · leaderboard offline'); raceReady = true; renderRace();
     $('boardMsg').textContent = "Can't reach the leaderboard right now. Your progress is still saving in this browser.";
     return;
   }
@@ -1070,7 +1131,7 @@ async function push() {
   const timer = setTimeout(() => { $('boardMsg').textContent = "Can't reach the leaderboard yet. It will update when it connects."; }, 10000);
   F.onSnapshot(F.collection(fs, 'players'), snap => {
     clearTimeout(timer);
-    players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state);
+    players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state); raceReady = true;
     $('boardMsg').textContent = others().length ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
     renderBoard(); renderRace(); renderChallenges();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
