@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Incremental Fitness</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: gym floor, upbeat and punchy, a little competitive.
    IDEA: a gym whiteboard: log the session, level up through tiers, call out your friends.
@@ -220,47 +220,141 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 .hist .meta{color:var(--muted);font-size:13px}
 </style>
 <section class="page" id="page-progress" hidden>
-  <div class="panel">
-    <div class="hero">
-      <div>
-        <div class="medal"><div class="disc" id="disc"><span id="lvl">1</span></div>
-          <div><span class="tier" id="tierName"></span><div class="ttl" id="title"></div><div class="muted" id="nextTitle"></div></div></div>
-        <div class="xpbar" id="xpbar"><span id="xpFill" style="width:0"></span></div>
-        <div class="muted" id="xpText"></div>
+<style>
+.ptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:20px}
+@media(max-width:760px){.ptabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pt{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;min-height:44px;display:flex;flex-direction:column;gap:2px}
+.pt .k{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.03em;text-transform:uppercase}
+.pt b{font:800 24px/1.1 "Barlow Condensed",sans-serif}
+.pt span:last-child{font-size:13px;color:var(--muted)}
+.pt[aria-pressed=true]{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.pview[hidden]{display:none}
+.shead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.shead h2{margin:0}
+.trophy{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.trophy svg{width:16px;height:16px;color:#d29e00}
+.hall{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.hall li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;background:var(--soft)}
+.hall b{font:800 20px "Barlow Condensed",sans-serif}
+tr.live td{font-style:italic}
+/* lifetime prestige: formal, gilded */
+.pres{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media(max-width:560px){.pres{grid-template-columns:1fr;justify-items:start}}
+.emblem{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2b2f3a,#14161c);border:3px solid #c9a227;box-shadow:0 0 0 6px var(--panel),0 0 0 8px #c9a22766,0 8px 24px rgba(0,0,0,.25);position:relative}
+.emblem::after{content:"";position:absolute;inset:9px;border-radius:50%;border:1px solid #c9a22788}
+.emblem span{font:700 44px/1 Cinzel,Georgia,serif;color:#e8c95a;letter-spacing:.02em}
+.ptitle{font:700 clamp(26px,4vw,38px)/1.1 Cinzel,Georgia,serif;letter-spacing:.02em}
+.order{display:inline-block;padding:2px 10px;border-radius:99px;color:#fff;font:600 12px Cinzel,Georgia,serif;letter-spacing:.06em;background:var(--o)}
+.plabel{font:600 13px Cinzel,Georgia,serif;letter-spacing:.12em;color:#b08d1f}
+.pbarL{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:14px 0 6px}
+.pbarL span{display:block;height:100%;background:linear-gradient(90deg,#b08d1f,#e8c95a)}
+.orders{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
+.orders .order{opacity:.35}.orders .order.on{opacity:1}
+.ptag{font:600 12px Cinzel,Georgia,serif;color:#b08d1f;letter-spacing:.04em}
+</style>
+  <div class="ptabs" id="ptabs">
+    <button class="pt" type="button" data-v="week"><span class="k">This week</span><b id="ptWeek">0 laps</b><span id="ptWeekSub"></span></button>
+    <button class="pt" type="button" data-v="season"><span class="k" id="ptSeasonK">Season 1</span><b id="ptSeason">Level 1</b><span id="ptSeasonSub"></span></button>
+    <button class="pt" type="button" data-v="life"><span class="k">Lifetime</span><b id="ptLife">Prestige I</b><span id="ptLifeSub"></span></button>
+    <button class="pt" type="button" data-v="hist"><span class="k">My workouts</span><b id="ptHist">0</b><span>logged all time</span></button>
+  </div>
+
+  <!-- WEEK -->
+  <div class="pview" data-view="week">
+    <div class="panel">
+      <div class="racehd"><h2>This week's race</h2><span class="muted" id="raceSub"></span></div>
+      <div class="call" id="call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <div><b id="callWho"></b><p id="callText"></p></div></div>
+      <div class="race">
+        <div class="trackfig"><svg id="track" viewBox="0 0 600 300" role="img" aria-label="Running track showing each player's progress this week"></svg></div>
+        <div class="laps"><ol class="lapList" id="lapList"></ol></div>
       </div>
-      <div class="stats">
-        <div class="stat"><b id="sTotal">0</b><span>Total XP</span></div>
-        <div class="stat"><b id="sWeek">0</b><span>XP this week</span></div>
-        <div class="stat"><b id="sCount">0</b><span>Workouts all time</span></div>
-        <div class="stat"><b id="sStreak">0</b><span>Daily challenge streak</span></div>
-      </div>
+      <p class="note">Everyone who works out this week is on the track. Every 100 XP is one lap. The race resets every Sunday, and the winner is added to the season's record.</p>
     </div>
-    <div class="ladder" id="ladder"></div>
-  </div>
-  <div class="panel">
-    <div class="racehd"><h2>This week's race</h2><span class="muted" id="raceSub"></span></div>
-    <div class="call" id="call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <div><b id="callWho"></b><p id="callText"></p></div></div>
-    <div class="race">
-      <div class="trackfig"><svg id="track" viewBox="0 0 600 300" role="img" aria-label="Running track showing each player's progress this week"></svg></div>
-      <div class="laps">
-        <ol class="lapList" id="lapList"></ol>
-      </div>
+    <div class="panel">
+      <div class="shead"><h2>Race records</h2><span class="muted" id="recSub"></span></div>
+      <div class="tscroll"><table>
+        <thead><tr><th>Week</th><th>Dates</th><th>Winner</th><th class="n">Laps</th><th class="n">Runners</th><th class="n">Your place</th></tr></thead>
+        <tbody id="records"></tbody>
+      </table></div>
     </div>
-    <p class="note">Everyone who works out this week is on the track. Every 100 XP is one lap. The race resets every Sunday.</p>
   </div>
-  <div class="panel">
-    <h2>Leaderboard</h2>
-    <div class="tscroll"><table>
-      <thead><tr><th>#</th><th>Player</th><th class="n">Level</th><th class="n">Total XP</th><th class="n">XP (7 days)</th><th class="n">Workouts (7 days)</th><th class="n">Streak</th></tr></thead>
-      <tbody id="board"></tbody>
-    </table></div>
-    <p class="note" id="boardMsg">Connecting to the leaderboard…</p>
+
+  <!-- SEASON -->
+  <div class="pview" data-view="season" hidden>
+    <div class="panel">
+      <div class="shead"><h2 id="seasonTitle">Season 1</h2><span class="muted" id="seasonSub"></span></div>
+      <div class="hero">
+        <div>
+          <div class="medal"><div class="disc" id="disc"><span id="lvl">1</span></div>
+            <div><span class="tier" id="tierName"></span><div class="ttl" id="title"></div><div class="muted" id="nextTitle"></div></div></div>
+          <div class="xpbar" id="xpbar"><span id="xpFill" style="width:0"></span></div>
+          <div class="muted" id="xpText"></div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="sSeason">0</b><span>Season XP</span></div>
+          <div class="stat"><b id="sWeek">0</b><span>XP this week</span></div>
+          <div class="stat"><b id="sWins">0</b><span>Weekly wins this season</span></div>
+          <div class="stat"><b id="sStreak">0</b><span>Daily challenge streak</span></div>
+        </div>
+      </div>
+      <div class="ladder" id="ladder"></div>
+      <p class="note">Season levels reset when a new season starts. Your lifetime prestige never resets.</p>
+    </div>
+    <div class="panel">
+      <div class="shead"><h2>Season standings</h2><span class="muted">Most weekly race wins takes the crown. Ties go to season XP.</span></div>
+      <div class="tscroll"><table>
+        <thead><tr><th>#</th><th>Player</th><th class="n">Weekly wins</th><th class="n">Level</th><th class="n">Season XP</th><th class="n">Streak</th></tr></thead>
+        <tbody id="board"></tbody>
+      </table></div>
+      <p class="note" id="boardMsg">Connecting to the leaderboard…</p>
+    </div>
+    <div class="panel">
+      <h2>Hall of champions</h2>
+      <ol class="hall" id="hall"></ol>
+    </div>
   </div>
-  <div class="panel">
-    <h2>Your workouts</h2>
-    <ul class="hist" id="hist"></ul>
-    <p class="empty" id="histEmpty">No workouts logged yet.</p>
+
+  <!-- LIFETIME -->
+  <div class="pview" data-view="life" hidden>
+    <div class="panel">
+      <div class="hero">
+        <div class="pres">
+          <div class="emblem"><span id="pNum">I</span></div>
+          <div>
+            <div class="plabel" id="pLabel">PRESTIGE I</div>
+            <div class="ptitle" id="pTitle"></div>
+            <span class="order" id="pOrder"></span>
+            <div class="pbarL"><span id="pFill" style="width:0"></span></div>
+            <div class="muted" id="pText"></div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><b id="lXp">0</b><span>Lifetime XP</span></div>
+          <div class="stat"><b id="sCount">0</b><span>Workouts all time</span></div>
+          <div class="stat"><b id="lSeasons">0</b><span>Seasons won</span></div>
+          <div class="stat"><b id="lWins">0</b><span>Weekly wins all time</span></div>
+        </div>
+      </div>
+      <div class="orders" id="orders"></div>
+      <p class="note">Prestige is earned across every season and never resets. Prestige II takes 1,000 lifetime XP, and each rank after that asks 8% more than the last.</p>
+    </div>
+    <div class="panel">
+      <h2>Lifetime standings</h2>
+      <div class="tscroll"><table>
+        <thead><tr><th>#</th><th>Player</th><th class="n">Prestige</th><th class="n">Lifetime XP</th><th class="n">Seasons won</th><th class="n">Weekly wins</th></tr></thead>
+        <tbody id="lifeBoard"></tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="pview" data-view="hist" hidden>
+    <div class="panel">
+      <h2>Your workouts</h2>
+      <ul class="hist" id="hist"></ul>
+      <p class="empty" id="histEmpty">No workouts logged yet.</p>
+    </div>
   </div>
 </section>
 
@@ -361,7 +455,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     </div>
   </div>
   <nav class="gnav">
-    <a href="#g-name">Your name</a><a href="#g-ex">Exercises</a><a href="#g-diff">Difficulty</a><a href="#g-log">Logging</a><a href="#g-level">Levels</a><a href="#g-race">Weekly race</a><a href="#g-ch">Challenges</a><a href="#g-daily">Daily streak</a><a href="#g-int">Integrations</a><a href="#g-save">Your save</a><a href="#g-faq">FAQ</a>
+    <a href="#g-name">Your name</a><a href="#g-ex">Exercises</a><a href="#g-diff">Difficulty</a><a href="#g-log">Logging</a><a href="#g-race">Weekly race</a><a href="#g-level">Seasons</a><a href="#g-prestige">Prestige</a><a href="#g-ch">Challenges</a><a href="#g-daily">Daily streak</a><a href="#g-int">Integrations</a><a href="#g-save">Your save</a><a href="#g-faq">FAQ</a>
   </nav>
 
   <div class="panel gstep" id="g-name"><div class="gnum">1</div><div>
@@ -400,24 +494,40 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <a class="ggo" href="#log">Go to Log workout →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-level"><div class="gnum">5</div><div>
-    <h2>Level up</h2>
-    <p>Level 2 takes 100 XP, and every level after that needs 5% more than the one before. Each level gives you a new title, from <i>Couch Potato</i> all the way to <i>The One Above All Reps</i>, and every 5 levels you move up a tier: Bronze, Silver, Gold, Platinum, Emerald, Diamond, Master, Grandmaster, Champion, Legend and finally Mythic.</p>
-    <p>Your rank shows next to your name at the top. Your level, XP bar and tier ladder are on the <b>Progress</b> tab.</p>
-    <a class="ggo" href="#progress">Go to Progress →</a>
-  </div></div>
-
-  <div class="panel gstep" id="g-race"><div class="gnum">6</div><div>
+  <div class="panel gstep" id="g-race"><div class="gnum">5</div><div>
     <h2>Race your friends every week</h2>
     <p>The <b>Progress</b> tab has a running track. Everyone who earns XP this week gets a runner on it, and <b>every 100 XP is one lap</b>. The lap counter next to the track shows who's ahead.</p>
     <ul>
       <li>The race runs <b>Sunday to Saturday</b> and resets every Sunday, so a fresh week means a fresh race.</li>
       <li>The commentators react whenever someone makes progress: overtakes, new laps, big comebacks. They are not always professional.</li>
     </ul>
-    <p>Below the race is the all-time <b>leaderboard</b>, ranked by total XP.</p>
+    <p>Every week's result is kept in <b>Race records</b> under the race: the winner, how many laps they ran, how many runners took part and where you placed. When a new week starts, the site tells you who won the last one. Weekly wins decide the season champion (see the next step).</p>
   </div></div>
 
-  <div class="panel gstep" id="g-ch"><div class="gnum">7</div><div>
+  <div class="panel gstep" id="g-level"><div class="gnum">6</div><div>
+    <h2>Seasons and season levels</h2>
+    <p>Every <b>8 weeks is a season</b>. Season 1 runs from Sunday, Dec 6, 2026 to Saturday, Jan 30, 2027, and a new one starts right after.</p>
+    <ul>
+      <li><b>Season level:</b> the XP you earn during a season levels you up. Level 2 takes 100 XP, and each level after that needs 5% more. Every level has a title, from <i>Couch Potato</i> to <i>The One Above All Reps</i>, and every 5 levels is a new tier: Bronze, Silver, Gold, Platinum, Emerald, Diamond, Master, Grandmaster, Champion, Legend, Mythic.</li>
+      <li><b>Season levels reset</b> to 1 when a new season starts, so everyone gets a fresh climb.</li>
+      <li><b>Season champion:</b> whoever wins the most weekly races in the season is crowned champion. Ties go to whoever earned more season XP. Champions are listed forever in the <b>Hall of champions</b>.</li>
+    </ul>
+    <p>See it all under <b>Progress → Season</b>. Your season level also shows next to your name at the top.</p>
+    <a class="ggo" href="#progress">Go to Progress →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-prestige"><div class="gnum">7</div><div>
+    <h2>Lifetime prestige</h2>
+    <p>Prestige counts <b>every XP you've ever earned</b>, across all seasons, and it never resets. It's the long game.</p>
+    <ul>
+      <li><b>Prestige II</b> takes 1,000 lifetime XP, and each rank after that needs <b>8% more</b> than the last.</li>
+      <li>Each rank carries a title: Initiate, Aspirant, Adept, Sentinel, Vanguard, and onward through Paragon, Sovereign, Archon and Titan to <i>Apotheosis</i>.</li>
+      <li>Every 5 ranks you're raised into a new order: The Vigil, The Ascent, The Bastion, The Crown, The Pantheon and The Eternal.</li>
+    </ul>
+    <p>See your rank, your order and the lifetime standings under <b>Progress → Lifetime</b>.</p>
+  </div></div>
+
+  <div class="panel gstep" id="g-ch"><div class="gnum">8</div><div>
     <h2>Challenge someone</h2>
     <p>On the <b>Challenges</b> tab, pick a friend, an exercise, an amount and a deadline ("200 push-ups in a week"), and add some trash talk if you want.</p>
     <ul>
@@ -429,7 +539,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <a class="ggo" href="#challenges">Go to Challenges →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-daily"><div class="gnum">8</div><div>
+  <div class="panel gstep" id="g-daily"><div class="gnum">9</div><div>
     <h2>Daily challenge and streaks</h2>
     <p>Every day you get your own random challenge, like "30 reps of Squats". It pops up the first time you open the site each day, and it sits at the top of the <b>Log workout</b> tab with a progress bar.</p>
     <ul>
@@ -439,11 +549,11 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
       <li>Only workouts logged on the day itself count, so you can't backdate your way into a streak.</li>
       <li>Targets are based on what you usually log for that exercise, so they grow with you.</li>
     </ul>
-    <p>Your streak shows on the Progress tab, and everyone's streak is on the leaderboard.</p>
+    <p>Your streak shows under Progress → Season, and everyone's streak is in the season standings.</p>
     <a class="ggo" href="#log">Go to today's challenge →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-int"><div class="gnum">9</div><div>
+  <div class="panel gstep" id="g-int"><div class="gnum">10</div><div>
     <h2>Import from other apps (optional)</h2>
     <p>The <b>Integrations</b> tab brings in exercise from elsewhere. Right now it works with <b>FitCraft</b>, the World of Warcraft addon that prompts you to exercise during play:</p>
     <ul>
@@ -454,7 +564,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <a class="ggo" href="#integrations">Go to Integrations →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-save"><div class="gnum">10</div><div>
+  <div class="panel gstep" id="g-save"><div class="gnum">11</div><div>
     <h2>Keep your progress safe</h2>
     <p>Your progress is saved automatically in this browser, and your spot on the leaderboard updates as you go. No account or password needed.</p>
     <ul>
@@ -467,12 +577,14 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <div class="panel faq" id="g-faq">
     <h2>FAQ</h2>
     <details><summary>Do I earn anything for not working out?</summary><p>No. There's no passive XP. The only way forward is logging real exercise.</p></details>
+    <details><summary>What happens when a season ends?</summary><p>The champion is crowned and added to the Hall of champions, everyone's season level goes back to 1, and a new season starts the next day. Your lifetime XP and prestige rank are untouched.</p></details>
+    <details><summary>Does a workout count toward the week, the season and prestige all at once?</summary><p>Yes. Every XP you earn moves you around this week's track, up your season level and toward your next prestige rank at the same time.</p></details>
     <details><summary>I missed a day. Is my streak gone?</summary><p>Yes, the streak resets when a day goes by without the daily challenge done. Your XP is untouched, and today's challenge starts a new streak at 1.1×.</p></details>
     <details><summary>Do the daily and friend challenge multipliers stack?</summary><p>Yes. They're both worked out from the XP your reps earned, so a rep that counts for both gets both bonuses.</p></details>
-    <details><summary>I logged something by mistake. Can I undo it?</summary><p>Yes. On the Progress tab, under "Your workouts", click the ✕ next to it. Its XP is taken back, and if that drops you below today's daily challenge target, the daily bonus is taken back too.</p></details>
+    <details><summary>I logged something by mistake. Can I undo it?</summary><p>Yes. Go to Progress → My workouts and click the ✕ next to it. Its XP is taken back, and if that drops you below today's daily challenge target, the daily bonus is taken back too.</p></details>
     <details><summary>Someone changed an exercise. Does that change my old workouts?</summary><p>No. Workouts keep the XP they earned when you logged them. The same goes for difficulty changes.</p></details>
     <details><summary>Why can't I see my friend?</summary><p>They need to type a name at the top of the page. Players without a name are hidden from the leaderboard, the race and the challenge list.</p></details>
-    <details><summary>Can other players see my workouts?</summary><p>The game only shows others your name, level, XP and race progress. The workout data behind the leaderboard isn't secret, though, so anyone determined could look at it. Don't put anything private in your name or in exercise descriptions.</p></details>
+    <details><summary>Can other players see my workouts?</summary><p>The game only shows others your name, levels, XP, wins and race progress. The workout data behind the leaderboard isn't secret, though, so anyone determined could look at it. Don't put anything private in your name or in exercise descriptions.</p></details>
     <details><summary>Something looks broken.</summary><p>Reload the page first. If the status next to your name says the leaderboard is offline, your progress is still saving in your browser and will sync once it reconnects.</p></details>
   </div>
 </section>
@@ -559,6 +671,13 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <p id="dpInfo" style="margin:10px 0 6px"></p>
   <p class="muted" id="dpStreak" style="margin:0 0 16px"></p>
   <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" id="dpLater" type="button">Later</button><button class="btn go" id="dpGo" type="button">Log it now</button></div>
+</div></div>
+<div class="lvlup" id="announce"><div class="card2" role="dialog" aria-modal="true" aria-labelledby="anTitle">
+  <div class="kick" id="anKick"></div>
+  <div id="anArt"></div>
+  <div class="ttl" id="anTitle"></div>
+  <p id="anText" style="margin:10px 0 16px"></p>
+  <button class="btn go" id="anOk" type="button">Onward</button>
 </div></div>
 <div class="lvlup" id="lvlup"><div class="card2" role="dialog" aria-modal="true" aria-labelledby="luTitle">
   <div class="kick">LEVEL UP!</div>
@@ -688,7 +807,13 @@ function confetti(n, accent) {
   };
   requestAnimationFrame(step);
 }
-function afterXp(before) { const after = levelInfo(totalXp(S)).level; if (after > before) celebrate(before, after); return after > before; }
+const lvlSnap = () => ({ l: levelInfo(seasonXp(S)).level, p: prestigeInfo(totalXp(S)).level });
+function afterXp(before) {
+  const now = lvlSnap();
+  if (now.p > before.p) { celebratePrestige(before.p, now.p); if (now.l > before.l) setTimeout(() => toast(`Season level up! You're now level ${now.l}, ${titleOf(now.l)}.`), 600); return true; }
+  if (now.l > before.l) { celebrate(before.l, now.l); return true; }
+  return false;
+}
 
 /* ---------- pages ---------- */
 const PAGES = ['log', 'progress', 'challenges', 'integrations', 'setup', 'guide'];
@@ -704,7 +829,7 @@ function route(fromNav) {
 window.addEventListener('hashchange', () => route(true));
 
 /* ---------- header chip ---------- */
-function renderChip() { const L = levelInfo(totalXp(S)).level; $('chip').innerHTML = `${tierTag(L)} Lv ${L} · ${esc(titleOf(L))}`; }
+function renderChip() { const L = levelInfo(seasonXp(S)).level, P = prestigeInfo(totalXp(S)).level; $('chip').innerHTML = `${tierTag(L)} Lv ${L} · ${esc(titleOf(L))} <span class="ptag" title="Lifetime prestige">· Prestige ${roman(P)}</span>`; }
 
 /* ---------- LOG page ---------- */
 let picked = null, active = 0, matches = [];
@@ -773,7 +898,7 @@ $('finishBtn').onclick = () => {
   if (!items.length) { toast('Add at least one exercise with an amount.'); return; }
   const date = $('wdate').value || todayStr();
   if (daysAgo(date) < 0) { toast("You can't log a workout in the future."); return; }
-  const before = levelInfo(totalXp(S)).level, xp = items.reduce((t, i) => t + i.xp, 0);
+  const before = lvlSnap(), xp = items.reduce((t, i) => t + i.xp, 0);
   S.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date, items, xp, loggedAt: Date.now() });
   S.draft = []; changed();
   const dm = lastDailyMsg;
@@ -1041,25 +1166,174 @@ function renderRace() {
   }).join('') : `<li style="display:block;text-align:center" class="muted">${!S.name.trim() && weekXp(S) > 0 ? 'Type your name at the top to join the race.' : 'No one has worked out yet this week. Be first off the line!'}</li>`;
 }
 
-/* ---------- PROGRESS page ---------- */
-function renderProgress() {
-  const xp = totalXp(S), L = levelInfo(xp), r = recent(S), rw = workouts(r), [tn, tc] = tierOf(L.level);
+/* ---------- WEEKS, SEASONS, LIFETIME ----------
+   Week: Sunday to Saturday, the race. Season: 8 weeks, the level system below (resets each season),
+   champion = most weekly wins (ties: season XP). Lifetime: prestige from all XP ever, never resets.
+   Records are worked out from everyone's logged workouts, so they always match the workouts. */
+const SEASON_ANCHOR = '2026-12-06', SEASON_WEEKS = 8;
+const parseD = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d); };
+const addD = (ds, n) => { const d = parseD(ds); d.setDate(d.getDate() + n); return todayStr(d); };
+const daysBetween = (a, b) => Math.round((parseD(b) - parseD(a)) / 864e5);
+const shortD = ds => parseD(ds).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const seasonOf = ds => Math.max(1, Math.floor(daysBetween(SEASON_ANCHOR, ds) / (7 * SEASON_WEEKS)) + 1);
+const seasonStart = n => addD(SEASON_ANCHOR, (n - 1) * 7 * SEASON_WEEKS);
+const seasonEnd = n => addD(seasonStart(n), 7 * SEASON_WEEKS - 1);
+const curSeason = () => seasonOf(todayStr());
+const xpBetween = (s, a, b) => s.sessions.filter(x => x.date >= a && x.date <= b).reduce((t, x) => t + (+x.xp || 0), 0);
+// Season 1 also holds anything logged before the first season began.
+const seasonXp = (s, n = curSeason()) => xpBetween(s, n === 1 ? '0000-01-01' : seasonStart(n), seasonEnd(n));
+const seasonLevel = (s, n) => levelInfo(seasonXp(s, n)).level;
+
+/* Lifetime prestige: Prestige II at 1,000 XP, each rank after needs 8% more. */
+const pNeed = P => Math.round(1000 * 1.08 ** (P - 1));
+function prestigeInfo(xp) { let P = 1, left = Math.max(0, xp); while (left >= pNeed(P)) { left -= pNeed(P); P++; } return { level: P, into: left, need: pNeed(P) }; }
+const P_TITLES = ['Initiate', 'Aspirant', 'Adept', 'Sentinel', 'Vanguard',
+  'Warden', 'Paladin', 'Templar', 'Exemplar', 'Paragon',
+  'Marshal', 'Warlord', 'Conqueror', 'Sovereign', 'Monarch',
+  'Archon', 'Exarch', 'Imperator', 'Ascendant', 'Luminary',
+  'Demigod', 'Titan', 'Colossus', 'Immortal', 'Eternal',
+  'Celestial', 'Primordial', 'Transcendent', 'Absolute', 'Apotheosis'];
+const P_ORDERS = [['The Vigil', '#5f6672'], ['The Ascent', '#3a64a8'], ['The Bastion', '#2a7553'], ['The Crown', '#a87a0c'], ['The Pantheon', '#6f3a96'], ['The Eternal', '#9c2f2a']];
+const pOrderIdx = P => Math.min(P_ORDERS.length - 1, Math.floor((P - 1) / 5));
+const pOrderRange = i => i === P_ORDERS.length - 1 ? `${i * 5 + 1}+` : `${i * 5 + 1}–${i * 5 + 5}`;
+function roman(n) { let r = ''; for (const [v, s] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { r += s; n -= v; } return r; }
+const pTitle = P => P <= P_TITLES.length ? P_TITLES[P - 1] : `${P_TITLES[P_TITLES.length - 1]} ${roman(P - P_TITLES.length + 1)}`;
+
+/* Records */
+function runnersAll() {
+  const list = others().map(p => ({ id: p.id, name: p.name, s: clean(p.state) }));
+  if (S.name.trim()) list.push({ id: me || 'me', name: S.name, s: S, mine: true });
+  return list;
+}
+const weekResults = (ws, rs) => { const we = addD(ws, 6); return rs.map(r => ({ ...r, xp: xpBetween(r.s, ws, we) })).filter(r => r.xp > 0).sort((a, b) => b.xp - a.xp); };
+function seasonRecord(n, rs) {
+  const t = todayStr(), weeks = [];
+  for (let i = 0; i < SEASON_WEEKS; i++) { const ws = addD(seasonStart(n), 7 * i); if (ws > t) break; weeks.push({ i: i + 1, ws, done: addD(ws, 6) < t, res: weekResults(ws, rs) }); }
+  const wins = {}; for (const w of weeks) if (w.done && w.res.length) wins[w.res[0].id] = (wins[w.res[0].id] || 0) + 1;
+  const standings = rs.map(r => ({ ...r, wins: wins[r.id] || 0, sxp: seasonXp(r.s, n) })).filter(r => r.sxp > 0 || r.wins).sort((a, b) => b.wins - a.wins || b.sxp - a.sxp);
+  const over = seasonEnd(n) < t;
+  return { n, weeks, standings, wins, over, champion: over && standings[0] ? standings[0] : null };
+}
+let REC = null;   // all seasons' records, rebuilt on every progress render
+function allRecords() { const rs = runnersAll(); REC = { rs, seasons: Array.from({ length: curSeason() }, (_, i) => seasonRecord(i + 1, rs)) }; return REC; }
+const seasonsWon = id => REC ? REC.seasons.filter(x => x.champion && x.champion.id === id).length : 0;
+const weeklyWins = id => REC ? REC.seasons.reduce((t, x) => t + (x.wins[id] || 0), 0) : 0;
+const place = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
+
+/* Progress page views */
+let pview = lsGet('incrementalFitness.pview', 'week');
+$('ptabs').addEventListener('click', e => { const b = e.target.closest('.pt'); if (!b) return; pview = b.dataset.v; lsSet('incrementalFitness.pview', pview); showPview(); });
+function showPview() {
+  for (const v of document.querySelectorAll('.pview')) v.hidden = v.dataset.view !== pview;
+  for (const b of document.querySelectorAll('.pt')) b.setAttribute('aria-pressed', b.dataset.v === pview);
+}
+function renderRecords(rec) {
+  const cur = rec.seasons[rec.seasons.length - 1], meId = me || 'me';
+  $('recSub').textContent = `Season ${cur.n} · ${cur.weeks.length} of ${SEASON_WEEKS} weeks`;
+  $('records').innerHTML = [...cur.weeks].reverse().map(w => {
+    const top = w.res[0], mine = w.res.findIndex(r => r.id === meId);
+    return `<tr class="${w.done ? '' : 'live'}"><td>Week ${w.i}${w.done ? '' : ' <span class="muted">(live)</span>'}</td><td>${esc(shortD(w.ws))} – ${esc(shortD(addD(w.ws, 6)))}</td>
+      <td>${top ? (w.done ? `<span class="trophy">${TROPHY} ${esc(top.name)}</span>` : `Leading: ${esc(top.name)}`) : '<span class="muted">No runners</span>'}</td>
+      <td class="n">${top ? Math.floor(top.xp / LAP) : '–'}</td><td class="n">${w.res.length}</td><td class="n">${mine >= 0 ? place(mine + 1) : '–'}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="muted">No weeks yet.</td></tr>';
+}
+function renderSeason(rec) {
+  const n = curSeason(), cur = rec.seasons[n - 1], xp = seasonXp(S, n), L = levelInfo(xp), [tn, tc] = tierOf(L.level), wk = Math.floor(daysBetween(seasonStart(n), todayStr()) / 7) + 1;
+  $('seasonTitle').textContent = `Season ${n}`;
+  $('seasonSub').textContent = `${shortD(seasonStart(n))} – ${shortD(seasonEnd(n))} · week ${wk} of ${SEASON_WEEKS}`;
   $('disc').style.setProperty('--t', tc); $('xpbar').style.setProperty('--t', tc);
   $('lvl').textContent = L.level; $('tierName').textContent = tn; $('tierName').style.setProperty('--t', tc);
-  $('title').textContent = titleOf(L.level);
-  $('nextTitle').textContent = `Next: ${titleOf(L.level + 1)}`;
+  $('title').textContent = titleOf(L.level); $('nextTitle').textContent = `Next: ${titleOf(L.level + 1)}`;
   $('xpFill').style.width = (L.into / L.need * 100).toFixed(1) + '%';
   $('xpText').textContent = `${fmt(L.into)} / ${fmt(L.need)} XP to level ${L.level + 1}`;
-  $('ladder').innerHTML = TIERS.map(([n, c], i) => `<span class="tier${i <= tierIdx(L.level) ? ' on' : ''}" style="--t:${c}" title="Levels ${tierRange(i)}">${n} ${tierRange(i)}</span>`).join('');
-  $('sTotal').textContent = fmt(xp);
-  $('sWeek').textContent = fmt(weekXp(S));
-  $('sCount').textContent = workouts(S.sessions).length;
+  $('ladder').innerHTML = TIERS.map(([nm, c], i) => `<span class="tier${i <= tierIdx(L.level) ? ' on' : ''}" style="--t:${c}" title="Levels ${tierRange(i)}">${nm} ${tierRange(i)}</span>`).join('');
+  $('sSeason').textContent = fmt(xp); $('sWeek').textContent = fmt(weekXp(S));
+  $('sWins').textContent = cur.wins[me || 'me'] || 0;
   $('sStreak').textContent = streakOf(S) + (streakOf(S) === 1 ? ' day' : ' days');
-  renderRace();
+  $('board').innerHTML = (S.name.trim() ? '' : '<tr><td colspan="6" class="muted" style="text-align:center">Type your name at the top to join the standings.</td></tr>') +
+    cur.standings.map((p, i) => { const lv = seasonLevel(p.s, n), st = streakOf(p.s); return `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name)}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(lv)} ${esc(titleOf(lv))}</span></td>
+      <td class="n">${p.wins ? `<span class="trophy">${TROPHY} ${p.wins}</span>` : '0'}</td><td class="n">${lv}</td><td class="n">${fmt(p.sxp)}</td><td class="n">${st ? `<span class="streak">${FLAME} ${st}</span>` : '0'}</td></tr>`; }).join('');
+  const past = rec.seasons.filter(x => x.over).reverse();
+  $('hall').innerHTML = past.length ? past.map(x => `<li><div><div class="muted" style="font-size:13px">Season ${x.n} · ${esc(shortD(seasonStart(x.n)))} – ${esc(shortD(seasonEnd(x.n)))}</div>
+      <b>${x.champion ? `<span class="trophy">${TROPHY} ${esc(x.champion.name)}</span>` : 'No champion'}</b></div><span class="muted">${x.champion ? `${x.champion.wins} weekly win${x.champion.wins === 1 ? '' : 's'} · ${fmt(x.champion.sxp)} XP` : ''}</span></li>`).join('')
+    : `<li><div class="muted">The first champion will be crowned when Season ${n} ends on ${esc(shortD(seasonEnd(n)))}.${cur.standings[0] && cur.standings[0].wins ? ` ${esc(cur.standings[0].name)} leads with ${cur.standings[0].wins} weekly win${cur.standings[0].wins === 1 ? '' : 's'}.` : ''}</div></li>`;
+}
+function renderLife(rec) {
+  const xp = totalXp(S), P = prestigeInfo(xp), [on, oc] = P_ORDERS[pOrderIdx(P.level)];
+  $('pNum').textContent = roman(P.level); $('pLabel').textContent = `PRESTIGE ${roman(P.level)}`;
+  $('pTitle').textContent = pTitle(P.level); $('pOrder').textContent = on; $('pOrder').style.setProperty('--o', oc);
+  $('pFill').style.width = (P.into / P.need * 100).toFixed(1) + '%';
+  $('pText').textContent = `${fmt(P.into)} / ${fmt(P.need)} XP to Prestige ${roman(P.level + 1)}, ${pTitle(P.level + 1)}`;
+  $('orders').innerHTML = P_ORDERS.map(([nm, c], i) => `<span class="order${i <= pOrderIdx(P.level) ? ' on' : ''}" style="--o:${c}" title="Prestige ${pOrderRange(i)}">${nm} ${pOrderRange(i)}</span>`).join('');
+  $('lXp').textContent = fmt(xp); $('sCount').textContent = workouts(S.sessions).length;
+  $('lSeasons').textContent = seasonsWon(me || 'me'); $('lWins').textContent = weeklyWins(me || 'me');
+  const list = rec.rs.map(r => ({ ...r, xp: totalXp(r.s) })).filter(r => r.xp > 0).sort((a, b) => b.xp - a.xp);
+  $('lifeBoard').innerHTML = list.map((p, i) => { const pl = prestigeInfo(p.xp).level; return `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name)}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub ptag">${esc(pTitle(pl))} · ${esc(P_ORDERS[pOrderIdx(pl)][0])}</span></td>
+    <td class="n">${roman(pl)}</td><td class="n">${fmt(p.xp)}</td><td class="n">${seasonsWon(p.id)}</td><td class="n">${weeklyWins(p.id)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">No one has logged a workout yet.</td></tr>';
+}
+function renderTabs() {
+  const w = weekXp(S), n = curSeason(), L = levelInfo(seasonXp(S, n)).level, P = prestigeInfo(totalXp(S)).level;
+  const wr = REC ? weekResults(weekStart(), REC.rs) : [], pos = wr.findIndex(r => r.id === (me || 'me'));
+  $('ptWeek').textContent = `${Math.floor(w / LAP)} lap${Math.floor(w / LAP) === 1 ? '' : 's'}`;
+  $('ptWeekSub').textContent = pos >= 0 ? `${place(pos + 1)} of ${wr.length} · ${fmt(w)} XP` : `${fmt(w)} XP`;
+  $('ptSeasonK').textContent = `Season ${n}`; $('ptSeason').textContent = `Level ${L}`; $('ptSeasonSub').textContent = titleOf(L);
+  $('ptLife').textContent = `Prestige ${roman(P)}`; $('ptLifeSub').textContent = pTitle(P);
+  $('ptHist').textContent = workouts(S.sessions).length;
+}
+
+/* Rollover announcements: last week's winner, last season's champion. Shown once, after everyone loads. */
+const LS_WEEK_SEEN = 'incrementalFitness.weekSeen', LS_SEASON_SEEN = 'incrementalFitness.seasonSeen';
+const anyModalOpen = () => [...document.querySelectorAll('.lvlup')].some(m => m.classList.contains('open'));
+function announce(kick, art, title, text) {
+  $('anTitle').style.fontFamily = ''; $('anKick').style.color = ''; $('anKick').textContent = kick; $('anArt').innerHTML = art; $('anTitle').textContent = title; $('anText').textContent = text;
+  $('announce').classList.add('open'); $('anOk').focus();
+}
+$('anOk').onclick = () => { $('announce').classList.remove('open'); setTimeout(maybeAnnounce, 300); };
+function maybeAnnounce() {
+  if (!raceReady || anyModalOpen()) return;
+  const rec = REC || allRecords(), n = curSeason(), ws = weekStart();
+  const sSeen = lsGet(LS_SEASON_SEEN, 0), wSeen = lsGet(LS_WEEK_SEEN, '');
+  if (!sSeen) lsSet(LS_SEASON_SEEN, n);
+  else if (sSeen < n) {
+    lsSet(LS_SEASON_SEEN, n); lsSet(LS_WEEK_SEEN, ws);
+    const x = rec.seasons[sSeen - 1], c = x && x.champion;
+    announce(`SEASON ${sSeen} IS OVER`, `<div class="disc" style="--t:#d29e00"><span style="font-size:48px">${TROPHY.replace('<svg', '<svg style="width:64px;height:64px;color:#fff"')}</span></div>`,
+      c ? `${c.name} is the Season ${sSeen} champion!` : `Season ${sSeen} ends without a champion`,
+      (c ? `${c.mine ? 'You' : c.name} won ${c.wins} weekly race${c.wins === 1 ? '' : 's'} and ${fmt(c.sxp)} XP. ` : '') + `Season ${n} starts now: season levels are back to 1, and lifetime prestige carries on.`);
+    return;
+  }
+  if (!wSeen) { lsSet(LS_WEEK_SEEN, ws); return; }
+  if (wSeen < ws) {
+    lsSet(LS_WEEK_SEEN, ws);
+    const last = addD(ws, -7), res = weekResults(last, rec.rs), top = res[0];
+    if (top) {
+      const mine = res.findIndex(r => r.mine);
+      announce('LAST WEEK\'S RACE', `<div class="disc" style="--t:${top.mine ? '#e03a2f' : '#2a6fdb'}"><span>1st</span></div>`,
+        top.mine ? 'You won the week!' : `${top.name} won the week`,
+        `${top.mine ? 'You' : top.name} ran ${Math.floor(top.xp / LAP)} lap${Math.floor(top.xp / LAP) === 1 ? '' : 's'} (${fmt(top.xp)} XP)${mine > 0 ? `, and you came ${place(mine + 1)} of ${res.length}` : ''}. A new race starts today.`);
+      return;
+    }
+  }
+  maybeDailyPopup();
+}
+
+/* Formal celebration for a new prestige rank */
+function celebratePrestige(from, to) {
+  const newOrder = pOrderIdx(to) > pOrderIdx(from), [on, oc] = P_ORDERS[pOrderIdx(to)];
+  announce('PRESTIGE ATTAINED', `<div class="emblem" style="margin:12px auto 16px"><span>${roman(to)}</span></div>`, pTitle(to),
+    (newOrder ? `You have been raised into ${on}. ` : '') + `Lifetime rank ${roman(to)} of ${on}. The next rank, ${pTitle(to + 1)}, awaits ${fmt(prestigeInfo(totalXp(S)).need - prestigeInfo(totalXp(S)).into)} XP from now.`);
+  $('anTitle').style.fontFamily = 'Cinzel,Georgia,serif'; $('anKick').style.color = '#b08d1f';
+  confetti(newOrder ? 220 : 120, '#e8c95a');
+}
+
+/* ---------- PROGRESS page ---------- */
+function renderProgress() {
+  const rec = allRecords();
+  renderTabs(); showPview(); renderRace(); renderRecords(rec); renderSeason(rec); renderLife(rec);
   const list = [...S.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.loggedAt - a.loggedAt);
   $('histEmpty').hidden = list.length > 0;
   $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${s.bonus ? esc(s.items[0]?.name || 'Challenge bonus') : esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}${i.diff > 1 ? ' ×' + i.diff : ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div>${s.bonus ? '' : '<button class="x" aria-label="Delete workout">✕</button>'}</li>`).join('');
-  renderBoard();
 }
 $('hist').addEventListener('click', async e => {
   if (!e.target.closest('.x')) return;
@@ -1067,14 +1341,6 @@ $('hist').addEventListener('click', async e => {
   if (!(await ask(`Delete this workout from ${s.date}? Its ${fmt(s.xp)} XP will be taken back.`, 'Delete'))) return;
   S.sessions = S.sessions.filter(x => x !== s); changed();
 });
-function renderBoard() {
-  let list = others().map(p => ({ name: p.name, s: clean(p.state) }));
-  if (S.name.trim()) list.push({ name: S.name, s: S, mine: true });
-  list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length, st: streakOf(p.s) }; })
-    .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
-  $('board').innerHTML = (S.name.trim() ? '' : '<tr><td colspan="7" class="muted" style="text-align:center">Type your name at the top to join the leaderboard.</td></tr>') + list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td><td class="n">${p.st ? `<span class="streak">${FLAME} ${p.st}</span>` : '0'}</td></tr>`).join('');
-}
-
 /* ---------- CHALLENGES page ---------- */
 const others = () => players.filter(p => p.id !== me && String(p.name || '').trim());
 const nameOf = id => id === me ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
@@ -1152,7 +1418,7 @@ async function checkChallenges() {
   const due = CH.filter(c => c.to === me && c.status === 'accepted' && !S.claimed.includes(c.id) && chProgress(c) >= c.target);
   if (!due.length) return;
   claiming = true;
-  const before = levelInfo(totalXp(S)).level;
+  const before = lvlSnap();
   for (const c of due) {
     const bonus = chBonus(c);
     S.claimed.push(c.id);
@@ -1301,7 +1567,7 @@ async function fcApply(countIt) {
   }
   for (const k of keys) if (p.map[k]) st.map[k] = p.map[k];
   st.last = { ...p.total }; st.lastImport = Date.now(); fcPreview = null;
-  const before = levelInfo(totalXp(S)).level;
+  const before = lvlSnap();
   const xp = items.reduce((t, x) => t + x.xp, 0);
   if (items.length && xp > 0) S.sessions.push({ id: 'fc' + Date.now().toString(36), date: todayStr(), items, xp, source: 'fitcraft', loggedAt: Date.now() });
   changed();
@@ -1405,8 +1671,8 @@ function renderDaily() {
 }
 function maybeDailyPopup() {
   const t = todayStr(), c = dailyFor(t);
-  if (!c || !exById(c.exId) || dailyDone(S, t) || (!S.name && !S.sessions.length) || lsGet(LS_DAILY_SEEN, '') === t) return;
-  if ($('lvlup').classList.contains('open')) return;
+  if (!raceReady || !c || !exById(c.exId) || dailyDone(S, t) || (!S.name && !S.sessions.length) || lsGet(LS_DAILY_SEEN, '') === t) return;
+  if (anyModalOpen()) return;
   lsSet(LS_DAILY_SEEN, t);
   const m = multFor(S, t), st = streakOf(S);
   $('dpMult').textContent = m.toFixed(1) + '×';
@@ -1470,8 +1736,8 @@ $('name').value = S.name;
 let nameT;
 $('name').oninput = e => { S.name = e.target.value.trim(); saveLocal(); clearTimeout(nameT); nameT = setTimeout(changed, 800); };
 $('share').onclick = async () => {
-  const xp = totalXp(S), L = levelInfo(xp).level, r = recent(S);
-  const text = `**${S.name || 'Someone'}** on Incremental Fitness\nLevel ${L} ${tierOf(L)[0]} · *${titleOf(L)}* · ${fmt(xp)} XP\nLast 7 days: ${workouts(r).length} workouts, ${fmt(r.reduce((t, x) => t + x.xp, 0))} XP`;
+  const n = curSeason(), L = levelInfo(seasonXp(S, n)).level, P = prestigeInfo(totalXp(S)).level, w = weekXp(S);
+  const text = `**${S.name || 'Someone'}** on Incremental Fitness\nThis week: ${Math.floor(w / LAP)} laps (${fmt(w)} XP)\nSeason ${n}: Level ${L} ${tierOf(L)[0]} · *${titleOf(L)}*\nLifetime: Prestige ${roman(P)} · *${pTitle(P)}* · ${fmt(totalXp(S))} XP\nDaily streak: ${streakOf(S)} days`;
   try { await navigator.clipboard.writeText(text); toast('Copied! Paste it in Discord.'); } catch (e) { toast("Couldn't copy. Your browser blocked it."); }
 };
 $('export').onclick = () => {
@@ -1562,8 +1828,8 @@ async function push() {
   F.onSnapshot(F.collection(fs, 'players'), snap => {
     clearTimeout(timer);
     players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state); raceReady = true;
-    $('boardMsg').textContent = others().length ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
-    renderBoard(); renderRace(); renderChallenges();
+    $('boardMsg').textContent = others().length ? '' : 'Just you so far. Send your friend the link to compete.';
+    renderProgress(); renderChallenges(); maybeAnnounce();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
     EX = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => typeof e.name === 'string');

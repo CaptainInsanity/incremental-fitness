@@ -4,6 +4,18 @@ A workout-powered leveling game: one static page (`index.html`) served by GitHub
 https://captaininsanity.github.io/incremental-fitness, with Firebase (Firestore + anonymous auth,
 free Spark plan) for the shared leaderboard, exercises and challenges.
 
+## How progress works
+
+- **Week** (Sunday to Saturday): the race. 100 XP = 1 lap. Results per week are worked out from
+  players' logged sessions (`seasonRecord` / `weekResults`), never stored separately.
+- **Season** (8 weeks, anchored at Sunday 2026-12-06 via `SEASON_ANCHOR`): the season level system
+  (100 XP base, +5% per level, zany titles, tiers every 5 levels). Resets each season. Champion =
+  most completed weekly wins, ties broken by season XP.
+- **Lifetime**: prestige from all XP ever (1,000 XP base, +8% per rank), formal titles
+  (`P_TITLES`) and orders every 5 ranks (`P_ORDERS`). Never resets.
+- XP sources: logged workouts, friend-challenge 1.5x bonus, daily challenge streak multiplier
+  (1.1x + 0.1x per consecutive day, same-day logging only).
+
 ## Rules for changes
 
 - **Keep the Guide tab current.** Whenever a feature is added or changed, update the matching step
