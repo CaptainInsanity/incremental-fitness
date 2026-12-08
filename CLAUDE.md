@@ -12,7 +12,10 @@ free Spark plan) for the shared leaderboard, exercises and challenges.
   (100 XP base, +5% per level, zany titles, tiers every 5 levels). Resets each season. Champion =
   most completed weekly wins, ties broken by season XP.
 - **Lifetime**: prestige from all XP ever (1,000 XP base, +8% per rank), formal titles
-  (`P_TITLES`) and orders every 5 ranks (`P_ORDERS`). Never resets.
+  (`P_TITLES`) and the same Bronze..Mythic leagues as seasons (`TIERS`, every 5 ranks). Never resets.
+- Pages: Log workout (with workout history), Race, Season, Lifetime (each with its own
+  leaderboard table: rank, player with league badge + title underneath, stat columns),
+  Challenges, Integrations, Setup, Guide.
 - XP sources: logged workouts, friend-challenge 1.5x bonus, daily challenge streak multiplier
   (1.1x + 0.1x per consecutive day, same-day logging only).
 
