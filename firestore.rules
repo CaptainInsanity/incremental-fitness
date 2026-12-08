@@ -1,21 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /players/{uid} {
+    function signedIn() { return request.auth != null; }
+    function ownsPlayer(pid) { return signedIn() && get(/databases/$(database)/documents/players/$(pid)).data.owner == request.auth.uid; }
+
+    // Leaderboard entries are keyed by a permanent player id kept in each player's save.
+    // "owner" is the browser sign-in currently allowed to write it; a new sign-in can take over
+    // only by proving it knows the save's secret key (see claims below).
+    match /players/{pid} {
       allow read: if true;
-      allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['name', 'state', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() <= 24 && request.resource.data.state is map;
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid && request.resource.data.keys().hasOnly(['name', 'state', 'updatedAt', 'owner', 'keyHash']) && request.resource.data.keyHash is string && request.resource.data.name is string && request.resource.data.name.size() <= 24 && request.resource.data.state is map;
+      allow update: if signedIn() && request.resource.data.owner == request.auth.uid && request.resource.data.keyHash == resource.data.keyHash && (resource.data.owner == request.auth.uid || exists(/databases/$(database)/documents/claims/$(pid + '_' + request.auth.uid))) && request.resource.data.keys().hasOnly(['name', 'state', 'updatedAt', 'owner', 'keyHash']) && request.resource.data.name is string && request.resource.data.name.size() <= 24 && request.resource.data.state is map;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+    // Proof that a sign-in knows a player's secret key. Never readable.
+    match /claims/{cid} {
+      allow read: if false;
+      allow create: if signedIn() && cid == request.resource.data.pid + '_' + request.auth.uid && hashing.sha256(request.resource.data.secret).toHexString().lower() == get(/databases/$(database)/documents/players/$(request.resource.data.pid)).data.keyHash;
     }
     match /exercises/{id} {
       allow read: if true;
-      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['name', 'unit', 'desc', 'link', 'updatedBy', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && request.resource.data.unit in ['reps', 'minutes'] && request.resource.data.desc is string && request.resource.data.desc.size() <= 300 && request.resource.data.link is string && request.resource.data.link.size() <= 300;
-      allow delete: if request.auth != null;
+      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['name', 'unit', 'desc', 'link', 'updatedBy', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && request.resource.data.unit in ['reps', 'minutes'] && request.resource.data.desc is string && request.resource.data.desc.size() <= 300 && request.resource.data.link is string && request.resource.data.link.size() <= 300;
+      allow delete: if signedIn();
     }
     match /challenges/{id} {
       allow read: if true;
-      allow create: if request.auth != null && request.resource.data.from == request.auth.uid && request.resource.data.to is string && request.resource.data.to != request.auth.uid && request.resource.data.status == 'pending' && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.note is string && request.resource.data.note.size() <= 80 && request.resource.data.keys().hasOnly(['from', 'to', 'exId', 'exName', 'unit', 'target', 'startDate', 'deadline', 'note', 'status', 'createdAt', 'updatedAt']);
-      allow update: if request.auth != null && request.auth.uid in [resource.data.from, resource.data.to] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) && request.resource.data.status in ['pending', 'accepted', 'declined', 'completed'];
-      allow delete: if request.auth != null && request.auth.uid in [resource.data.from, resource.data.to];
+      allow create: if ownsPlayer(request.resource.data.from) && request.resource.data.to is string && request.resource.data.to != request.resource.data.from && request.resource.data.status == 'pending' && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.note is string && request.resource.data.note.size() <= 80 && request.resource.data.keys().hasOnly(['from', 'to', 'exId', 'exName', 'unit', 'target', 'startDate', 'deadline', 'note', 'status', 'createdAt', 'updatedAt']);
+      allow update: if (ownsPlayer(resource.data.from) || ownsPlayer(resource.data.to)) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) && request.resource.data.status in ['pending', 'accepted', 'declined', 'completed'];
+      allow delete: if ownsPlayer(resource.data.from) || ownsPlayer(resource.data.to);
     }
   }
 }

@@ -391,6 +391,7 @@ const recent = s => s.sessions.filter(x => { const a = daysAgo(x.date); return a
 const workouts = list => list.filter(x => !x.bonus);
 const amt = n => (Math.round(n * 100) / 100).toString();
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const known = id => id === me || players.some(p => p.id === id);
 const exById = id => EX.find(e => e.id === id);
 const infoBtn = id => { const e = exById(id); return e && (e.desc || e.link) ? `<button class="info" data-info="${esc(id)}" aria-label="About ${esc(e.name)}">i</button>` : ''; };
 const tierTag = L => { const [n, c] = tierOf(L); return `<span class="tier" style="--t:${c}">${n}</span>`; };
@@ -571,7 +572,7 @@ $('hist').addEventListener('click', async e => {
   S.sessions = S.sessions.filter(x => x !== s); changed();
 });
 function renderBoard() {
-  let list = players.filter(p => p.id !== uid).map(p => ({ name: p.name, s: clean(p.state) }));
+  let list = players.filter(p => p.id !== me).map(p => ({ name: p.name, s: clean(p.state) }));
   list.push({ name: S.name, s: S, mine: true });
   list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length }; })
     .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
@@ -579,8 +580,8 @@ function renderBoard() {
 }
 
 /* ---------- CHALLENGES page ---------- */
-const nameOf = id => id === uid ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
-const stateOf = id => id === uid ? S : clean(players.find(p => p.id === id)?.state);
+const nameOf = id => id === me ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
+const stateOf = id => id === me ? S : clean(players.find(p => p.id === id)?.state);
 const chProgress = ch => stateOf(ch.to).sessions.filter(x => !x.bonus && x.date >= ch.startDate && x.date <= ch.deadline)
   .reduce((t, x) => t + x.items.filter(i => i.exId === ch.exId).reduce((a, i) => a + (+i.amount || 0), 0), 0);
 function chStatus(ch) {
@@ -606,22 +607,23 @@ function chCard(ch, mine) {
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function renderChallenges() {
-  const others = players.filter(p => p.id !== uid);
+  const others = players.filter(p => p.id !== me);
   const prevTo = $('chTo').value, prevEx = $('chEx').value;
   $('chTo').innerHTML = others.length ? others.map(p => `<option value="${esc(p.id)}">${esc(p.name || 'Unnamed player')}</option>`).join('') : '<option value="">No other players yet</option>';
   $('chEx').innerHTML = EX.length ? sortedEx().map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('') : '<option value="">No exercises yet</option>';
   if (prevTo) $('chTo').value = prevTo; if (prevEx) $('chEx').value = prevEx;
   $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps';
   $('chOffline').hidden = !!fs; $('chForm').hidden = !fs;
+  const vis = CH.filter(c => known(c.from) && known(c.to));
   const done = c => ['completed', 'missed', 'declined', 'expired'].includes(chStatus(c));
   const sortC = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
-  const mine = CH.filter(c => c.to === uid && !done(c)).sort(sortC), sent = CH.filter(c => c.from === uid && !done(c)).sort(sortC);
-  const fin = CH.filter(c => (c.to === uid || c.from === uid) && done(c)).sort(sortC).slice(0, 20);
+  const mine = vis.filter(c => c.to === me && !done(c)).sort(sortC), sent = vis.filter(c => c.from === me && !done(c)).sort(sortC);
+  const fin = vis.filter(c => (c.to === me || c.from === me) && done(c)).sort(sortC).slice(0, 20);
   const empty = t => `<p class="empty">${t}</p>`;
   $('chMine').innerHTML = mine.length ? mine.map(c => chCard(c, true)).join('') : empty('No challenges for you right now.');
   $('chSent').innerHTML = sent.length ? sent.map(c => chCard(c, false)).join('') : empty("You haven't challenged anyone yet.");
-  $('chDone').innerHTML = fin.length ? fin.map(c => chCard(c, c.to === uid)).join('') : empty('Nothing finished yet.');
-  const pend = CH.filter(c => c.to === uid && chStatus(c) === 'pending').length;
+  $('chDone').innerHTML = fin.length ? fin.map(c => chCard(c, c.to === me)).join('') : empty('Nothing finished yet.');
+  const pend = CH.filter(c => c.to === me && chStatus(c) === 'pending').length;
   $('chBadge').hidden = !pend; $('chBadge').textContent = pend;
 }
 $('chEx').addEventListener('change', () => { $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps'; });
@@ -630,7 +632,7 @@ $('chForm').onsubmit = async e => {
   const to = $('chTo').value, ex = exById($('chEx').value), target = parseFloat($('chTarget').value);
   if (!fs || !to || !ex || !(target > 0)) { toast('Pick a player, an exercise and an amount.'); return; }
   try {
-    await F.addDoc(F.collection(fs, 'challenges'), { from: uid, to, exId: ex.id, exName: ex.name, unit: ex.unit, target, startDate: todayStr(), deadline: addDays(+$('chDays').value), note: $('chNote').value.trim().slice(0, 80), status: 'pending', createdAt: Date.now(), updatedAt: Date.now() });
+    await F.addDoc(F.collection(fs, 'challenges'), { from: me, to, exId: ex.id, exName: ex.name, unit: ex.unit, target, startDate: todayStr(), deadline: addDays(+$('chDays').value), note: $('chNote').value.trim().slice(0, 80), status: 'pending', createdAt: Date.now(), updatedAt: Date.now() });
     $('chNote').value = ''; toast(`Challenge sent to ${nameOf(to)}!`);
   } catch (err) { console.warn(err); toast("Couldn't send the challenge. Check the Firestore rules."); }
 };
@@ -646,8 +648,8 @@ $('page-challenges').addEventListener('click', async e => {
 });
 let claiming = false;
 async function checkChallenges() {
-  if (!fs || !uid || claiming) return;
-  const due = CH.filter(c => c.to === uid && c.status === 'accepted' && !S.claimed.includes(c.id) && chProgress(c) >= c.target);
+  if (!fs || !me || claiming) return;
+  const due = CH.filter(c => c.to === me && c.status === 'accepted' && !S.claimed.includes(c.id) && chProgress(c) >= c.target);
   if (!due.length) return;
   claiming = true;
   const before = levelInfo(totalXp(S)).level;
@@ -701,7 +703,7 @@ $('exForm').onsubmit = async e => {
   if (EX.some(x => x.id !== editing && x.name.toLowerCase() === name.toLowerCase())) { toast('An exercise with that name already exists.'); return; }
   if (!fs) { toast("Can't reach the shared exercise list right now. Try again in a moment."); return; }
   try {
-    await F.setDoc(editing ? F.doc(fs, 'exercises', editing) : F.doc(F.collection(fs, 'exercises')), { name, unit, desc, link, updatedBy: uid, updatedAt: Date.now() });
+    await F.setDoc(editing ? F.doc(fs, 'exercises', editing) : F.doc(F.collection(fs, 'exercises')), { name, unit, desc, link, updatedBy: me, updatedAt: Date.now() });
     toast(editing ? 'Exercise updated.' : `Added ${name}.`); resetExForm();
   } catch (err) { console.warn(err); toast("Couldn't save the exercise. Check the Firestore rules."); }
 };
@@ -728,12 +730,14 @@ $('importFile').onchange = async e => {
   try { data = JSON.parse(await f.text()); if (!Array.isArray(data.sessions)) throw 0; }
   catch (err) { toast("That isn't a save file from this version of the game."); return; }
   if (!(await ask('Replace your current progress with this save file?', 'Replace'))) return;
-  const rev = S.rev; S = clean(data); S.rev = Math.max(S.rev, rev);
+  const rev = S.rev, id = { pid: S.pid, secret: S.secret }; S = clean(data); S.rev = Math.max(S.rev, rev);
+  if (!S.pid || !S.secret) { S.pid = id.pid; S.secret = id.secret; }
+  if (S.pid && S.pid !== id.pid) { saveLocal(); location.reload(); return; }
   $('name').value = S.name; changed(); toast('Save loaded.');
 };
 $('reset').onclick = async () => {
   if (!(await ask('Erase ALL your workouts and XP? Download a save file first if you might want it back. Shared exercises are not affected.', 'Erase'))) return;
-  const rev = S.rev, cl = S.claimed; S = defaults(); S.rev = rev; S.claimed = cl; $('name').value = ''; changed();
+  const rev = S.rev, cl = S.claimed, id = { pid: S.pid, secret: S.secret }; S = { ...defaults(), ...id }; S.rev = rev; S.claimed = cl; $('name').value = ''; changed();
 };
 
 /* ---------- rendering + saving ---------- */
@@ -750,14 +754,20 @@ const firebaseConfig = {
   messagingSenderId: "201221855216",
   appId: "1:201221855216:web:f20bfb45e5ae114cb2af35"
 };
-let fs = null, F = null, uid = null, writing = false, again = false;
+let fs = null, F = null, uid = null, me = null, writing = false, again = false;
+const rid = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+async function sha256(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join(''); }
+let keyHash = null;
 function setSync(cls, txt) { const s = $('sync'); s.className = 'sync ' + cls; s.textContent = txt; }
 async function push() {
-  if (!fs || !uid) return;
+  if (!fs || !me || !keyHash) return;
   if (writing) { again = true; return; }
   writing = true;
-  try { const st = { ...S }; delete st.draft; await F.setDoc(F.doc(fs, 'players', uid), { name: (S.name || '').slice(0, 24), state: st, updatedAt: Date.now() }); setSync('ok', 'Saved · on the leaderboard'); }
-  catch (e) { console.warn('Leaderboard save failed', e); setSync('warn', 'Saved in this browser · leaderboard sync failed'); }
+  try {
+    const st = { ...S }; delete st.draft; delete st.secret;
+    await F.setDoc(F.doc(fs, 'players', me), { name: (S.name || '').slice(0, 24), state: st, updatedAt: Date.now(), owner: uid, keyHash });
+    setSync('ok', 'Saved · on the leaderboard');
+  } catch (e) { console.warn('Leaderboard save failed', e); setSync('warn', 'Saved in this browser · leaderboard sync failed'); }
   writing = false;
   if (again) { again = false; push(); }
 }
@@ -775,19 +785,27 @@ async function push() {
     $('boardMsg').textContent = "Can't reach the leaderboard right now. Your progress is still saving in this browser.";
     return;
   }
+  // Your leaderboard entry belongs to your save (player id + secret key), not to this browser sign-in,
+  // so a new sign-in or a save file loaded on another device reclaims the same entry.
+  if (!S.pid || !S.secret) { S.pid = S.pid || rid(20); S.secret = S.secret || rid(32); saveLocal(); }
+  me = S.pid; keyHash = await sha256(S.secret);
   try {
-    const snap = await F.getDoc(F.doc(fs, 'players', uid));
-    const remote = snap.exists() ? clean(snap.data().state) : null;
-    if (remote && remote.sessions.length && remote.rev > S.rev) { const d = S.draft; S = remote; S.draft = d; saveLocal(); $('name').value = S.name; }
-    push();
-  } catch (e) { push(); }
+    const snap = await F.getDoc(F.doc(fs, 'players', me));
+    if (snap.exists()) {
+      const d = snap.data();
+      if (d.owner !== uid) await F.setDoc(F.doc(fs, 'claims', me + '_' + uid), { pid: me, secret: S.secret });
+      const remote = clean(d.state);
+      if (remote.sessions.length && remote.rev > S.rev) { const keep = { draft: S.draft, pid: S.pid, secret: S.secret }; S = { ...remote, ...keep }; saveLocal(); $('name').value = S.name; }
+    }
+  } catch (e) { console.warn('Could not reclaim your leaderboard entry', e); }
+  push();
   renderAll();
   setSync('ok', 'Saved · on the leaderboard');
   const timer = setTimeout(() => { $('boardMsg').textContent = "Can't reach the leaderboard yet. It will update when it connects."; }, 10000);
   F.onSnapshot(F.collection(fs, 'players'), snap => {
     clearTimeout(timer);
-    players = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    $('boardMsg').textContent = players.some(p => p.id !== uid) ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
+    players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state);
+    $('boardMsg').textContent = players.some(p => p.id !== me) ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
     renderBoard(); renderChallenges();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
@@ -796,7 +814,7 @@ async function push() {
   }, e => { console.warn(e); toast("Couldn't load the shared exercises. Check the Firestore rules."); });
   F.onSnapshot(F.collection(fs, 'challenges'), snap => {
     CH = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.from && c.to && c.target > 0 && typeof c.deadline === 'string');
-    const seen = lsGet(LS_SEEN, []), fresh = CH.filter(c => c.to === uid && c.status === 'pending' && !seen.includes(c.id));
+    const seen = lsGet(LS_SEEN, []), fresh = CH.filter(c => c.to === me && c.status === 'pending' && !seen.includes(c.id));
     if (fresh.length) { toast(`${nameOf(fresh[0].from)} challenged you! Check the Challenges tab.`); lsSet(LS_SEEN, [...seen, ...fresh.map(c => c.id)].slice(-200)); }
     renderChallenges(); checkChallenges();
   }, e => { console.warn(e); });
