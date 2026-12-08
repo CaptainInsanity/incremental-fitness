@@ -57,6 +57,7 @@ h1 b{color:var(--red)}
     <a href="#challenges" data-page="challenges">Challenges<span class="badge" id="chBadge" hidden></span></a>
     <a href="#integrations" data-page="integrations">Integrations</a>
     <a href="#setup" data-page="setup">Setup</a>
+    <a href="#guide" data-page="guide">Guide</a>
   </nav>
 </header>
 
@@ -298,6 +299,143 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <div class="integ" id="integList"></div>
 </section>
 
+<!-- ================= GUIDE ================= -->
+<style>
+.gintro{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:700px){.gintro{grid-template-columns:1fr}}
+.gintro p{margin:0 0 10px;font-size:17px}
+.gloop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.gloop div{background:var(--soft);border-radius:12px;padding:12px 6px;font-weight:600;font-size:14px}
+.gloop b{display:block;font:800 28px/1 "Barlow Condensed",sans-serif;color:var(--red)}
+.gnav{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:0 0 20px}
+.gnav a{flex:none;padding:8px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px;font-weight:600}
+.gstep{display:grid;grid-template-columns:48px minmax(0,1fr);gap:16px}
+.gnum{width:48px;height:48px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 26px "Barlow Condensed",sans-serif}
+.gstep h2{margin:6px 0 8px}
+.gstep p,.gstep li{max-width:68ch}
+.gstep ul{padding-left:20px;margin:8px 0}
+.gstep li{margin:4px 0}
+.ggo{display:inline-block;margin-top:6px;color:var(--red);font-weight:700;text-decoration:none}
+.ggo:hover{text-decoration:underline}
+.tip{background:var(--soft);border-radius:10px;padding:10px 14px;margin:10px 0 0;font-size:15px;max-width:68ch}
+.faq details{border-top:1px solid var(--line);padding:12px 0}
+.faq details:first-of-type{border-top:0}
+.faq summary{cursor:pointer;font-weight:600}
+.faq p{margin:8px 0 0;color:var(--muted);max-width:68ch}
+</style>
+<section class="page" id="page-guide" hidden>
+  <div class="panel">
+    <div class="gintro">
+      <div>
+        <h2>Welcome to Incremental Fitness</h2>
+        <p>A leveling game where the only way to get stronger is to actually work out. There's no idle income and no shortcuts: every rep or minute you log turns into XP, XP levels you up, and your friends can see all of it.</p>
+        <p class="muted" style="font-size:15px">Setup takes about two minutes. Follow the steps below.</p>
+      </div>
+      <div class="gloop">
+        <div><b>1</b>Work out</div><div><b>2</b>Log it</div><div><b>3</b>Earn XP</div><div><b>4</b>Level up</div>
+      </div>
+    </div>
+  </div>
+  <nav class="gnav">
+    <a href="#g-name">Your name</a><a href="#g-ex">Exercises</a><a href="#g-diff">Difficulty</a><a href="#g-log">Logging</a><a href="#g-level">Levels</a><a href="#g-race">Weekly race</a><a href="#g-ch">Challenges</a><a href="#g-int">Integrations</a><a href="#g-save">Your save</a><a href="#g-faq">FAQ</a>
+  </nav>
+
+  <div class="panel gstep" id="g-name"><div class="gnum">1</div><div>
+    <h2>Pick a name</h2>
+    <p>Type your name in the box at the top of the page. That's how your friends will see you on the leaderboard, in the weekly race and in challenges.</p>
+    <div class="tip">Until you set a name, you're hidden from the leaderboard and the race. Your workouts still count, and you'll show up as soon as you add a name.</div>
+  </div></div>
+
+  <div class="panel gstep" id="g-ex"><div class="gnum">2</div><div>
+    <h2>Set up exercises</h2>
+    <p>The game starts with a blank list. On the <b>Setup</b> tab, add the exercises your group actually does, like "Push-ups", "Neighborhood walk" or "Plank".</p>
+    <ul>
+      <li><b>Measured in reps or minutes.</b> 1 rep = 1 XP, and 1 minute = 1 XP.</li>
+      <li><b>Add a description or a link</b> (to a video or a how-to guide) if you like. It shows up behind the little <b>i</b> next to the exercise everywhere in the game.</li>
+      <li><b>The list is shared.</b> Everyone uses the same exercises, so anyone can add one and everyone can use it.</li>
+    </ul>
+    <a class="ggo" href="#setup">Go to Setup →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-diff"><div class="gnum">3</div><div>
+    <h2>Set your difficulty</h2>
+    <p>Not every exercise is equally hard for everyone. Each exercise has a <b>difficulty slider from 1 to 10</b> that belongs to you alone, and it multiplies your XP. If push-ups are brutal for you, set them to 5 and every push-up earns 5 XP.</p>
+    <div class="tip">Be honest! The race is only fun if the numbers mean something. You can change difficulty on the Setup tab or right while logging, and it only affects workouts you log after the change.</div>
+  </div></div>
+
+  <div class="panel gstep" id="g-log"><div class="gnum">4</div><div>
+    <h2>Log a workout</h2>
+    <p>On the <b>Log workout</b> tab:</p>
+    <ul>
+      <li><b>Search</b> for what you did and pick it from the list.</li>
+      <li><b>Enter the amount</b> (reps or minutes), check the XP preview, and click <b>Add to workout</b>.</li>
+      <li><b>Repeat</b> for everything in your session. You can still change amounts or remove items in the list.</li>
+      <li>Click <b>Finish workout</b> to bank the XP.</li>
+    </ul>
+    <p>Forgot to log yesterday? Change the date before you finish. A half-built workout is kept if you close the page.</p>
+    <a class="ggo" href="#log">Go to Log workout →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-level"><div class="gnum">5</div><div>
+    <h2>Level up</h2>
+    <p>Level 2 takes 100 XP, and every level after that needs 5% more than the one before. Each level gives you a new title, from <i>Couch Potato</i> all the way to <i>The One Above All Reps</i>, and every 5 levels you move up a tier: Bronze, Silver, Gold, Platinum, Emerald, Diamond, Master, Grandmaster, Champion, Legend and finally Mythic.</p>
+    <p>Your rank shows next to your name at the top. Your level, XP bar and tier ladder are on the <b>Progress</b> tab.</p>
+    <a class="ggo" href="#progress">Go to Progress →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-race"><div class="gnum">6</div><div>
+    <h2>Race your friends every week</h2>
+    <p>The <b>Progress</b> tab has a running track. Everyone who earns XP this week gets a runner on it, and <b>every 100 XP is one lap</b>. The lap counter next to the track shows who's ahead.</p>
+    <ul>
+      <li>The race runs <b>Sunday to Saturday</b> and resets every Sunday, so a fresh week means a fresh race.</li>
+      <li>The commentators react whenever someone makes progress: overtakes, new laps, big comebacks. They are not always professional.</li>
+    </ul>
+    <p>Below the race is the all-time <b>leaderboard</b>, ranked by total XP.</p>
+  </div></div>
+
+  <div class="panel gstep" id="g-ch"><div class="gnum">7</div><div>
+    <h2>Challenge someone</h2>
+    <p>On the <b>Challenges</b> tab, pick a friend, an exercise, an amount and a deadline ("200 push-ups in a week"), and add some trash talk if you want.</p>
+    <ul>
+      <li>They <b>accept or decline</b>. A red badge on the tab shows when someone challenges you.</li>
+      <li>Once accepted, a <b>progress bar</b> fills from the workouts they log.</li>
+      <li>Finish in time for <b>bonus XP</b>: half the challenge amount, times your difficulty for that exercise.</li>
+    </ul>
+    <a class="ggo" href="#challenges">Go to Challenges →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-int"><div class="gnum">8</div><div>
+    <h2>Import from other apps (optional)</h2>
+    <p>The <b>Integrations</b> tab brings in exercise from elsewhere. Right now it works with <b>FitCraft</b>, the World of Warcraft addon that prompts you to exercise during play:</p>
+    <ul>
+      <li>In WoW, type <b>/reload</b> or log out so FitCraft saves.</li>
+      <li>Click <b>Choose FitCraft file</b> and open <code>FitCraft.lua</code> from your account's <code>SavedVariables</code> folder. The page shows you where it lives.</li>
+      <li>Check how each exercise is matched, then import. Only new reps since your last import are counted.</li>
+    </ul>
+    <a class="ggo" href="#integrations">Go to Integrations →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-save"><div class="gnum">9</div><div>
+    <h2>Keep your progress safe</h2>
+    <p>Your progress is saved automatically in this browser, and your spot on the leaderboard updates as you go. No account or password needed.</p>
+    <ul>
+      <li><b>Clearing your browser data</b> (or browsing in a private window) can wipe the copy in your browser. The game usually restores it from the leaderboard, but don't count on it.</li>
+      <li>Every so often, use <b>Download save file</b> on the Setup tab as a backup.</li>
+      <li><b>Playing on another device?</b> Download your save file, open the site there, and use <b>Load save file</b>. You'll keep the same leaderboard spot.</li>
+    </ul>
+  </div></div>
+
+  <div class="panel faq" id="g-faq">
+    <h2>FAQ</h2>
+    <details><summary>Do I earn anything for not working out?</summary><p>No. There's no passive XP. The only way forward is logging real exercise.</p></details>
+    <details><summary>I logged something by mistake. Can I undo it?</summary><p>Yes. On the Progress tab, under "Your workouts", click the ✕ next to it. Its XP is taken back.</p></details>
+    <details><summary>Someone changed an exercise. Does that change my old workouts?</summary><p>No. Workouts keep the XP they earned when you logged them. The same goes for difficulty changes.</p></details>
+    <details><summary>Why can't I see my friend?</summary><p>They need to type a name at the top of the page. Players without a name are hidden from the leaderboard, the race and the challenge list.</p></details>
+    <details><summary>Can other players see my workouts?</summary><p>The game only shows others your name, level, XP and race progress. The workout data behind the leaderboard isn't secret, though, so anyone determined could look at it. Don't put anything private in your name or in exercise descriptions.</p></details>
+    <details><summary>Something looks broken.</summary><p>Reload the page first. If the status next to your name says the leaderboard is offline, your progress is still saving in your browser and will sync once it reconnects.</p></details>
+  </div>
+</section>
+
 <!-- ================= SETUP ================= -->
 <style>
 .exform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:end}
@@ -503,15 +641,17 @@ function confetti(n, accent) {
 function afterXp(before) { const after = levelInfo(totalXp(S)).level; if (after > before) celebrate(before, after); return after > before; }
 
 /* ---------- pages ---------- */
-const PAGES = ['log', 'progress', 'challenges', 'integrations', 'setup'];
-function route() {
+const PAGES = ['log', 'progress', 'challenges', 'integrations', 'setup', 'guide'];
+function markTab(p) { for (const a of document.querySelectorAll('.tabs a')) { if (a.dataset.page === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); } }
+function route(fromNav) {
   let p = location.hash.slice(1);
-  if (!PAGES.includes(p)) { p = EX.length ? 'log' : 'setup'; try { history.replaceState(null, '', '#' + p); } catch (e) {} }
+  if (p.startsWith('g-')) { const t = document.getElementById(p); $('page-guide').hidden = false; for (const id of PAGES) if (id !== 'guide') $('page-' + id).hidden = true; markTab('guide'); if (t && fromNav) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (!PAGES.includes(p)) { p = !S.name && !S.sessions.length ? 'guide' : EX.length ? 'log' : 'setup'; try { history.replaceState(null, '', '#' + p); } catch (e) {} }
   for (const id of PAGES) $('page-' + id).hidden = id !== p;
-  for (const a of document.querySelectorAll('.tabs a')) { if (a.dataset.page === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  markTab(p); if (fromNav) window.scrollTo(0, 0);
   $('pop').hidden = true;
 }
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route(true));
 
 /* ---------- header chip ---------- */
 function renderChip() { const L = levelInfo(totalXp(S)).level; $('chip').innerHTML = `${tierTag(L)} Lv ${L} · ${esc(titleOf(L))}`; }
