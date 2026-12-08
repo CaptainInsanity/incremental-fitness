@@ -602,8 +602,8 @@ function trackPoint(frac, r) {
 }
 const stadium = r => `M150 ${150 - r}H450A${r} ${r} 0 0 1 450 ${150 + r}H150A${r} ${r} 0 0 1 150 ${150 - r}Z`;
 function renderRace() {
-  const runners = [{ id: me || 'me', name: S.name || 'You', wxp: weekXp(S), mine: true }]
-    .concat(players.filter(p => p.id !== me).map(p => ({ id: p.id, name: p.name || 'Unnamed player', wxp: weekXp(clean(p.state)) })))
+  const runners = (S.name.trim() ? [{ id: me || 'me', name: S.name, wxp: weekXp(S), mine: true }] : [])
+    .concat(others().map(p => ({ id: p.id, name: p.name, wxp: weekXp(clean(p.state)) })))
     .filter(r => r.wxp > 0).sort((a, b) => b.wxp - a.wxp);
   let ci = 0; for (const r of runners) r.color = r.mine ? '#e03a2f' : RUNNER_COLORS[ci++ % RUNNER_COLORS.length];
   const ws = weekStart(), [y, m, d] = ws.split('-').map(Number), left = 7 - new Date().getDay();
@@ -632,7 +632,7 @@ function renderRace() {
     return `<li class="${r.mine ? 'me' : ''}"><span class="pos">${i + 1}</span><span class="dot" style="background:${r.color}"></span>
       <div><div class="nm">${esc(r.name)}</div><div class="sub">${fmt(r.wxp)} XP this week</div><div class="lapbar" style="--c:${r.color}"><i style="width:${into}%"></i></div></div>
       <div class="lp"><b>${laps}</b><span>${laps === 1 ? 'lap' : 'laps'}</span></div></li>`;
-  }).join('') : '<li style="display:block;text-align:center" class="muted">No one has worked out yet this week. Be first off the line!</li>';
+  }).join('') : `<li style="display:block;text-align:center" class="muted">${!S.name.trim() && weekXp(S) > 0 ? 'Type your name at the top to join the race.' : 'No one has worked out yet this week. Be first off the line!'}</li>`;
 }
 
 /* ---------- PROGRESS page ---------- */
@@ -661,14 +661,15 @@ $('hist').addEventListener('click', async e => {
   S.sessions = S.sessions.filter(x => x !== s); changed();
 });
 function renderBoard() {
-  let list = players.filter(p => p.id !== me).map(p => ({ name: p.name, s: clean(p.state) }));
-  list.push({ name: S.name, s: S, mine: true });
+  let list = others().map(p => ({ name: p.name, s: clean(p.state) }));
+  if (S.name.trim()) list.push({ name: S.name, s: S, mine: true });
   list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length }; })
     .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
-  $('board').innerHTML = list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td></tr>`).join('');
+  $('board').innerHTML = (S.name.trim() ? '' : '<tr><td colspan="6" class="muted" style="text-align:center">Type your name at the top to join the leaderboard.</td></tr>') + list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td></tr>`).join('');
 }
 
 /* ---------- CHALLENGES page ---------- */
+const others = () => players.filter(p => p.id !== me && String(p.name || '').trim());
 const nameOf = id => id === me ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
 const stateOf = id => id === me ? S : clean(players.find(p => p.id === id)?.state);
 const chProgress = ch => stateOf(ch.to).sessions.filter(x => !x.bonus && x.date >= ch.startDate && x.date <= ch.deadline)
@@ -696,9 +697,9 @@ function chCard(ch, mine) {
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function renderChallenges() {
-  const others = players.filter(p => p.id !== me);
+  const opp = others();
   const prevTo = $('chTo').value, prevEx = $('chEx').value;
-  $('chTo').innerHTML = others.length ? others.map(p => `<option value="${esc(p.id)}">${esc(p.name || 'Unnamed player')}</option>`).join('') : '<option value="">No other players yet</option>';
+  $('chTo').innerHTML = opp.length ? opp.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : '<option value="">No other players yet</option>';
   $('chEx').innerHTML = EX.length ? sortedEx().map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('') : '<option value="">No exercises yet</option>';
   if (prevTo) $('chTo').value = prevTo; if (prevEx) $('chEx').value = prevEx;
   $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps';
@@ -1070,7 +1071,7 @@ async function push() {
   F.onSnapshot(F.collection(fs, 'players'), snap => {
     clearTimeout(timer);
     players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state);
-    $('boardMsg').textContent = players.some(p => p.id !== me) ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
+    $('boardMsg').textContent = others().length ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
     renderBoard(); renderRace(); renderChallenges();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
