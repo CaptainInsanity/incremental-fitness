@@ -1,8 +1,13 @@
 # Incremental Fitness
 
-An idle game powered by real workouts. Log a workout to earn Gains and load a plate on the bar; buy equipment that earns Gains over time; keep momentum up by working out every week. A shared leaderboard ranks everyone by workouts in the last 7 days.
+A leveling game powered only by real workouts. There is no passive progress: the only way to earn XP is to work out.
 
-- `index.html` — the whole game (served by GitHub Pages)
-- `firestore.rules` — security rules for the Firebase leaderboard (paste into Firestore → Rules)
+- **Setup**: define exercises together (e.g. "Neighborhood walk: 30 minutes = 50 XP", "Push-ups: 10 reps = 10 XP"). XP scales with the amount.
+- **Log workout**: search for what you did, adjust the reps or minutes, add it to today's workout, then finish the workout to bank the XP.
+- **Progress**: your level and XP bar, a barbell that loads a plate per workout in the last 7 days, the leaderboard, and your workout history.
 
-Progress saves in each player's browser; the leaderboard lives in Firebase (free Spark plan).
+Files:
+- `index.html`: the whole game (served by GitHub Pages)
+- `firestore.rules`: security rules for Firebase (paste into Firestore → Rules)
+
+Progress saves in each player's browser; the leaderboard and the shared exercise list live in Firebase (free Spark plan).
