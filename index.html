@@ -8,18 +8,18 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: gym floor, upbeat and punchy, a little competitive.
-   IDEA: a gym whiteboard: log the session, level up, check the board.
-   PICTURE: a barbell that gains one bumper plate per workout this week; a big level badge with an XP bar.
-   COLOUR and TYPE: chalk white / rubber-floor charcoal, bumper-plate red, blue, yellow, green; Barlow Condensed numbers, Barlow body.
-   LAYOUT: header + tabs (Log, Progress, Setup), one page at a time. */
+   IDEA: a gym whiteboard: log the session, level up through tiers, call out your friends.
+   PICTURE: a big level badge in its tier colour with an XP bar; a barbell that loads a plate per workout this week.
+   COLOUR and TYPE: chalk white / rubber-floor charcoal, bumper-plate red, blue, yellow, green; tier metals; Barlow Condensed numbers, Barlow body.
+   LAYOUT: header + tabs (Log, Progress, Challenges, Setup), one page at a time. */
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#121316);--panel:light-dark(#ffffff,#1b1d22);--line:light-dark(#dedcd5,#2c2f37);--ink:light-dark(#16181c,#f1f1ee);--muted:light-dark(#5f636b,#9a9fa8);--soft:light-dark(#f0efea,#24272e);--red:#e03a2f;--blue:#2a6fdb;--yellow:#f2b705;--green:#2f9e5b;--bar:light-dark(#8b9099,#a9aeb6)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 .num,h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
-input,select,button{font:inherit;color:var(--ink)}
-button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,select,button,textarea{font:inherit;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -30,18 +30,23 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 h1{margin:0;font-size:34px;line-height:1.05;font-weight:800}
 h1 b{color:var(--red)}
 .who{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.who input{width:200px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;min-height:44px}
+.who input{width:190px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;min-height:44px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-weight:600;font-size:14px;white-space:nowrap}
+.tier{display:inline-block;padding:2px 9px;border-radius:99px;background:var(--t);color:#fff;font-size:12px;font-weight:700;letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.25)}
 .sync{font-size:13px;color:var(--muted)}
 .sync::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:1px}
 .sync.ok::before{background:var(--green)}.sync.warn::before{background:var(--yellow)}
-.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs a{flex:none;padding:12px 16px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs a{flex:none;padding:12px 14px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--red)}
+.badge[hidden]{display:none}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;text-align:center}
 </style>
 <header class="wrap">
   <div class="top">
     <h1>Incremental <b>Fitness</b></h1>
     <div class="who">
+      <span class="chip" id="chip"></span>
       <input id="name" placeholder="Your name" maxlength="24" aria-label="Your name">
       <span class="sync" id="sync">Saving in this browser</span>
     </div>
@@ -49,6 +54,7 @@ h1 b{color:var(--red)}
   <nav class="tabs">
     <a href="#log" data-page="log">Log workout</a>
     <a href="#progress" data-page="progress">Progress</a>
+    <a href="#challenges" data-page="challenges">Challenges<span class="badge" id="chBadge" hidden></span></a>
     <a href="#setup" data-page="setup">Setup</a>
   </nav>
 </header>
@@ -58,8 +64,10 @@ main{padding-block:20px 40px}
 .page[hidden]{display:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:20px}
 h2{margin:0 0 14px;font-size:26px;font-weight:800;line-height:1.1}
+h3{margin:18px 0 8px;font-size:16px}
 .field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
-.field input,.field select{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px}
+.field input,.field select,.field textarea{width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font-size:16px}
+.field textarea{min-height:70px;resize:vertical}
 .btn{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:9px 16px;cursor:pointer;font-weight:600;white-space:nowrap}
 .btn:hover:not(:disabled){border-color:var(--muted)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
@@ -67,37 +75,40 @@ h2{margin:0 0 14px;font-size:26px;font-weight:800;line-height:1.1}
 .go:hover:not(:disabled){filter:brightness(1.08)}
 .x{background:none;border:0;color:var(--muted);min-width:44px;min-height:44px;cursor:pointer;font-size:18px}
 .x:hover{color:var(--red)}
+.info{width:24px;height:24px;border-radius:50%;border:1px solid var(--muted);background:none;color:var(--muted);font:italic 700 13px/1 Georgia,serif;cursor:pointer;flex:none;padding:0;vertical-align:1px;margin-left:6px}
+.info:hover{color:var(--blue);border-color:var(--blue)}
 .muted{color:var(--muted)}
 .note{font-size:14px;color:var(--muted);margin:12px 0 0}
 .empty{color:var(--muted);padding:18px;border:1px dashed var(--line);border-radius:10px;text-align:center;margin:0}
 .empty a{color:var(--red);font-weight:600}
+.xp{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;color:var(--red);white-space:nowrap}
+.diff{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:14px;color:var(--muted)}
+.diff input{width:120px;accent-color:var(--red)}
+.diff b{font-family:"Barlow Condensed",sans-serif;font-size:18px;color:var(--ink);width:30px}
 </style>
 <main class="wrap">
 
 <!-- ================= LOG ================= -->
 <style>
-.picker{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:end}
-@media(max-width:600px){.picker{grid-template-columns:1fr}}
 .combo{position:relative}
 .combo ul{position:absolute;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:280px;overflow:auto;z-index:5}
 .combo li{padding:10px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}
 .combo li .muted{font-size:13px;white-space:nowrap}
 .combo li.active,.combo li:hover{background:var(--soft)}
 .combo li.none{cursor:default;color:var(--muted)}
-.amount{display:none;margin-top:12px;padding:14px;background:var(--soft);border-radius:12px;gap:12px;align-items:center;flex-wrap:wrap}
+.amount{display:none;margin-top:12px;padding:14px;background:var(--soft);border-radius:12px;gap:12px 16px;align-items:center;flex-wrap:wrap}
 .amount.on{display:flex}
-.amount .nm{font-weight:600;flex:1 1 160px}
-.amount input{width:110px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--panel);font-size:16px}
-.xp{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;color:var(--red);white-space:nowrap}
+.amount .nm{font-weight:600;flex:1 1 160px;display:flex;align-items:center}
+.amount input[type=number]{width:100px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:var(--panel);font-size:16px}
 .draft{list-style:none;margin:16px 0 0;padding:0}
 .draft li{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
-.draft input{width:90px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);font-size:16px;text-align:right}
-.draft .u{color:var(--muted);font-size:14px;width:44px}
+.draft .nm{display:flex;align-items:center}
+.draft input{width:84px;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--bg);font-size:16px;text-align:right}
+.draft .u{color:var(--muted);font-size:14px;white-space:nowrap}
 .finish{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:2px solid var(--line)}
 .finish .tot{font-size:15px;color:var(--muted)}
 .finish .tot b{font-family:"Barlow Condensed",sans-serif;font-size:32px;color:var(--ink);margin-left:6px}
-.dateRow{display:flex;gap:12px;align-items:end;margin-bottom:14px;flex-wrap:wrap}
-.dateRow .field{width:180px}
+.dateRow .field{width:180px;margin-bottom:14px}
 </style>
 <section class="page" id="page-log">
   <div class="panel">
@@ -112,43 +123,49 @@ h2{margin:0 0 14px;font-size:26px;font-weight:800;line-height:1.1}
       </div>
       <div class="amount" id="amount">
         <span class="nm" id="amtName"></span>
-        <input id="amtVal" type="number" min="0" step="any" inputmode="decimal" aria-label="Amount">
-        <span class="muted" id="amtUnit"></span>
+        <span><input id="amtVal" type="number" min="0" step="any" inputmode="decimal" aria-label="Amount"> <span class="muted" id="amtUnit"></span></span>
+        <label class="diff">Difficulty <input id="amtDiff" type="range" min="1" max="10" step="1"><b id="amtDiffV">×1</b></label>
         <span class="xp" id="amtXp"></span>
         <button class="btn go" id="amtAdd">Add to workout</button>
       </div>
       <ul class="draft" id="draft"></ul>
       <p class="empty" id="draftEmpty" style="margin-top:16px">Nothing added yet. Search above to add what you did.</p>
-      <div class="finish" id="finishRow">
+      <div class="finish">
         <span class="tot">This workout <b id="draftXp">0 XP</b></span>
         <button class="btn go" id="finishBtn">Finish workout</button>
       </div>
+      <p class="note">Every rep or minute is 1 XP, times your difficulty for that exercise.</p>
     </div>
   </div>
 </section>
 
 <!-- ================= PROGRESS ================= -->
 <style>
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:center}
 @media(max-width:700px){.hero{grid-template-columns:1fr}}
-.lvl .lab{font-size:14px;color:var(--muted)}
-.lvl .big{font-size:clamp(56px,9vw,92px);font-weight:800;line-height:1}
-.xpbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden;margin:12px 0 6px}
-.xpbar span{display:block;height:100%;background:var(--red);border-radius:8px;transition:width .4s}
+.medal{display:flex;gap:18px;align-items:center}
+.disc{flex:none;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 45%),var(--t);display:grid;place-items:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.15)}
+.disc span{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:52px;color:#fff;text-shadow:0 2px 2px rgba(0,0,0,.3);line-height:1}
+.ttl{font-family:"Barlow Condensed",sans-serif;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05}
+.xpbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden;margin:14px 0 6px}
+.xpbar span{display:block;height:100%;background:var(--t,var(--red));border-radius:8px;transition:width .5s}
 .bar-fig svg{width:100%;height:auto;display:block}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
 .stat{background:var(--soft);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
 @media(max-width:480px){.stats{grid-template-columns:1fr}}
+.ladder{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.ladder .tier{opacity:.35}.ladder .tier.on{opacity:1}
 .tscroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:560px}
+table{width:100%;border-collapse:collapse;min-width:620px}
 th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
 td{padding:12px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 td.n,th.n{text-align:right;white-space:nowrap}
 tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 .rank{font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:800;width:44px}
 .you{font-size:12px;color:var(--red);margin-left:6px;font-weight:600}
+.sub{display:block;font-size:13px;color:var(--muted)}
 .hist{list-style:none;margin:0;padding:0}
 .hist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .hist li:first-child{border-top:0}
@@ -157,17 +174,18 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 <section class="page" id="page-progress" hidden>
   <div class="panel">
     <div class="hero">
-      <div class="lvl">
-        <div class="lab">Your level</div>
-        <div class="big num" id="lvl">1</div>
-        <div class="xpbar"><span id="xpFill" style="width:0"></span></div>
-        <div class="muted" id="xpText">0 / 100 XP to level 2</div>
+      <div>
+        <div class="medal"><div class="disc" id="disc"><span id="lvl">1</span></div>
+          <div><span class="tier" id="tierName"></span><div class="ttl" id="title"></div><div class="muted" id="nextTitle"></div></div></div>
+        <div class="xpbar" id="xpbar"><span id="xpFill" style="width:0"></span></div>
+        <div class="muted" id="xpText"></div>
       </div>
       <div class="bar-fig">
         <svg id="barbell" viewBox="0 0 600 210" role="img" aria-label="Barbell with one plate per workout in the last 7 days"></svg>
         <div class="muted" id="plateText" style="font-size:14px"></div>
       </div>
     </div>
+    <div class="ladder" id="ladder"></div>
     <div class="stats">
       <div class="stat"><b id="sTotal">0</b><span>Total XP</span></div>
       <div class="stat"><b id="sWeek">0</b><span>XP in the last 7 days</span></div>
@@ -189,16 +207,57 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   </div>
 </section>
 
+<!-- ================= CHALLENGES ================= -->
+<style>
+.chform{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.chform[hidden]{display:none}
+.chform .wide{grid-column:1/-1}
+@media(max-width:700px){.chform{grid-template-columns:1fr 1fr}}
+.cards{display:grid;gap:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg)}
+.card .hd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.card .what{font-weight:600;display:flex;align-items:center;flex-wrap:wrap}
+.card .st{font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.st.active{background:#dbe7fb;color:#1d4fa3}.st.pending{background:#fdf1cf;color:#7a5a00}.st.completed{background:#d8f0e2;color:#1d6b3e}.st.missed,.st.declined,.st.expired{background:#f7dcda;color:#9b241c}
+.pbar{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:10px 0 4px}
+.pbar span{display:block;height:100%;background:var(--green)}
+.card .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.card q{display:block;color:var(--muted);font-style:italic;margin-top:6px}
+</style>
+<section class="page" id="page-challenges" hidden>
+  <div class="panel">
+    <h2>Challenge a friend</h2>
+    <div id="chOffline" class="empty" hidden>Challenges need the online connection. Check back in a moment.</div>
+    <form id="chForm" class="chform">
+      <div class="field"><label for="chTo">Who</label><select id="chTo"></select></div>
+      <div class="field"><label for="chEx">Exercise</label><select id="chEx"></select></div>
+      <div class="field"><label for="chTarget">Amount (<span id="chUnit">reps</span>)</label><input id="chTarget" type="number" min="1" step="any" value="100"></div>
+      <div class="field"><label for="chDays">Deadline</label><select id="chDays"><option value="1">Tomorrow</option><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="30">30 days</option></select></div>
+      <div class="field wide"><label for="chNote">Trash talk (optional)</label><input id="chNote" maxlength="80" placeholder="Bet you can't…"></div>
+      <div class="wide"><button class="btn go" type="submit">Send challenge</button> <span class="muted" style="font-size:14px">Finishing a challenge earns a bonus of half its amount in XP, times their difficulty.</span></div>
+    </form>
+  </div>
+  <div class="panel">
+    <h2>For you</h2>
+    <div class="cards" id="chMine"></div>
+    <h3>You sent</h3>
+    <div class="cards" id="chSent"></div>
+    <h3>Finished</h3>
+    <div class="cards" id="chDone"></div>
+  </div>
+</section>
+
 <!-- ================= SETUP ================= -->
 <style>
-.exform{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;align-items:end}
-@media(max-width:700px){.exform{grid-template-columns:1fr 1fr}.exform .wide{grid-column:1/-1}}
+.exform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;align-items:end}
+.exform .wide{grid-column:1/-1}
 .exacts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
 .exlist{list-style:none;margin:0;padding:0}
-.exlist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.exlist li{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;padding:12px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .exlist li:first-child{border-top:0}
-.exlist .meta{color:var(--muted);font-size:14px}
-.exlist .acts{display:flex;gap:4px;flex:none}
+.exlist .nm{display:flex;align-items:center;font-weight:600}
+.exlist .meta{color:var(--muted);font-size:14px;font-weight:400}
+.exlist .right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .link{background:none;border:0;color:var(--blue);cursor:pointer;min-height:44px;padding:0 8px;font-weight:600}
 .tools{display:flex;flex-wrap:wrap;gap:10px}
 .danger:hover{border-color:var(--red)!important;color:var(--red)}
@@ -207,17 +266,16 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <div class="panel">
     <h2 id="exTitle">Add an exercise</h2>
     <form id="exForm" class="exform">
-      <div class="field wide"><label for="exName">Exercise</label><input id="exName" maxlength="40" placeholder="Neighborhood walk, Push-ups…" required></div>
-      <div class="field"><label for="exUnit">Measured in</label><select id="exUnit"><option value="reps">Reps</option><option value="minutes">Minutes</option><option value="miles">Miles</option></select></div>
-      <div class="field"><label for="exBase">Amount</label><input id="exBase" type="number" min="0.1" step="any" value="10" required></div>
-      <div class="field"><label for="exXp">Is worth (XP)</label><input id="exXp" type="number" min="0" step="1" value="10" required></div>
+      <div class="field"><label for="exName">Exercise</label><input id="exName" maxlength="40" placeholder="Neighborhood walk, Push-ups…" required></div>
+      <div class="field"><label for="exUnit">Measured in</label><select id="exUnit"><option value="reps">Reps (1 rep = 1 XP)</option><option value="minutes">Minutes (1 min = 1 XP)</option></select></div>
+      <div class="field wide"><label for="exDesc">Description (optional)</label><textarea id="exDesc" maxlength="300" placeholder="How to do it, what counts as a rep…"></textarea></div>
+      <div class="field wide"><label for="exLink">Link to a video or guide (optional)</label><input id="exLink" type="url" maxlength="300" placeholder="https://…"></div>
     </form>
     <div class="exacts">
       <button class="btn go" id="exSave" form="exForm" type="submit">Add exercise</button>
       <button class="btn" id="exCancel" type="button" hidden>Cancel</button>
-      <span class="muted" id="exPreview"></span>
     </div>
-    <p class="note">Exercises are shared by everyone on the leaderboard, so you all earn XP the same way. XP scales with the amount: if 30 minutes is worth 50 XP, a 45 minute walk earns 75. Changing an exercise only affects workouts logged after the change.</p>
+    <p class="note">The exercise list is shared by everyone. Your difficulty for each exercise is yours alone: set it from 1 (easy for you) to 10 (brutal for you), and it multiplies the XP you earn.</p>
   </div>
   <div class="panel">
     <h2>Exercises</h2>
@@ -239,34 +297,77 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 </main>
 
 <style>
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw;text-align:center;z-index:20}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:90vw;text-align:center;z-index:40}
 .toast.show{opacity:1;transform:translateX(-50%)}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}
 .modal.open{display:flex}
 .modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:420px;width:100%}
 .modal p{margin:0 0 16px}
 .modal .acts{display:flex;justify-content:flex-end;gap:10px}
+.pop{position:absolute;z-index:25;width:min(320px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:0 12px 32px rgba(0,0,0,.22)}
+.pop b{display:block;margin-bottom:4px}
+.pop p{margin:0 0 8px;white-space:pre-wrap}
+.pop a{color:var(--blue);font-weight:600}
+.lvlup{position:fixed;inset:0;z-index:35;display:none;place-items:center;background:rgba(10,10,14,.7);padding:16px}
+.lvlup.open{display:grid}
+.lvlup .card2{background:var(--panel);border-radius:20px;padding:30px 26px;text-align:center;max-width:380px;width:100%;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+.lvlup .disc{margin:10px auto 14px;width:130px;height:130px}
+.lvlup .disc span{font-size:62px}
+.lvlup .kick{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;letter-spacing:.06em;color:var(--red)}
+.lvlup .ttl{font-size:36px}
+.lvlup .newtier{margin:10px 0 0;font-weight:700}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:36}
 </style>
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true"><p id="modalMsg"></p><div class="acts"><button class="btn" id="modalNo">Cancel</button><button class="btn go" id="modalYes">OK</button></div></div></div>
+<div class="pop" id="pop" hidden></div>
+<div class="lvlup" id="lvlup"><div class="card2" role="dialog" aria-modal="true" aria-labelledby="luTitle">
+  <div class="kick">LEVEL UP!</div>
+  <div class="disc" id="luDisc"><span id="luLvl"></span></div>
+  <span class="tier" id="luTier"></span>
+  <div class="ttl" id="luTitle"></div>
+  <div class="newtier" id="luNew" hidden></div>
+  <p class="muted" id="luNext"></p>
+  <button class="btn go" id="luOk">Let's go</button>
+</div></div>
+<canvas id="confetti" hidden></canvas>
 
 <script type="module">
 {
-const LS = 'incrementalFitness.v3', LS_EX = 'incrementalFitness.exercises';
+const LS = 'incrementalFitness.v3', LS_EX = 'incrementalFitness.exercises', LS_SEEN = 'incrementalFitness.seenChallenges';
 const UNITS = { reps: 'reps', minutes: 'min', miles: 'mi' };
 const PLATES = ['var(--red)', 'var(--blue)', 'var(--yellow)', 'var(--green)'];
 const $ = id => document.getElementById(id);
 
-/* ---------- levels: level L needs 100 + 25×(L−1) XP to reach L+1 ---------- */
-const need = L => 100 + 25 * (L - 1);
+/* ---------- levels: each level needs 5% more XP than the one before ---------- */
+const need = L => Math.round(100 * 1.05 ** (L - 1));
 function levelInfo(xp) { let L = 1, left = Math.max(0, xp); while (left >= need(L)) { left -= need(L); L++; } return { level: L, into: left, need: need(L) }; }
+const TITLES = ['Couch Potato', 'Snack Break Survivor', 'Stair Taker', 'Weekend Walker', 'Sweat Starter',
+  'Rep Counter', 'Habit Builder', 'Gym Regular', 'Iron Apprentice', 'Steady Grinder',
+  'Pavement Pounder', 'Rep Machine', 'Sweat Merchant', 'Plate Loader', 'Iron Regular',
+  'Gym Veteran', 'Endurance Engine', 'Iron Knight', 'Barbell Baron', 'Muscle Marshal',
+  'Strength Sage', 'Iron Champion', 'Titan in Training', 'Warlord of Reps', 'Gym Overlord',
+  'Mythic Lifter', 'Colossus of Cardio', 'Herculean Hero', 'Atlas Reborn', 'Demigod of Gains',
+  'Lord of the Lifts', 'Sovereign of Sweat', 'Emperor of Endurance', 'Iron Immortal', 'Titan Ascendant',
+  'Celestial Crusher', 'Cosmic Conditioner', 'Galactic Gainlord', 'Star-Forged Champion', 'Supreme Swole Monarch',
+  'Eternal Iron', 'Mythbreaker', 'Legend of the Bar', 'Ascended Athlete', 'Primordial Powerhouse',
+  'Omnipotent Overloader', 'God of Gains', 'Pantheon Peak', 'Universal Unit', 'The One Above All Reps'];
+const TIERS = [['Bronze', '#b0703c'], ['Silver', '#8e98a3'], ['Gold', '#d29e00'], ['Platinum', '#2fa39b'], ['Emerald', '#24945a'],
+  ['Diamond', '#4f84e8'], ['Master', '#8c52d9'], ['Grandmaster', '#d6362c'], ['Champion', '#ef6c1a'], ['Legend', '#c79100'], ['Mythic', '#d63384']];
+const tierIdx = L => Math.min(TIERS.length - 1, Math.floor((L - 1) / 5));
+const tierOf = L => TIERS[tierIdx(L)];
+const titleOf = L => L <= TITLES.length ? TITLES[L - 1] : `Mythic Being +${L - TITLES.length}`;
+const tierRange = i => i === TIERS.length - 1 ? `${i * 5 + 1}+` : `${i * 5 + 1}–${i * 5 + 5}`;
 
 /* ---------- state ---------- */
-const defaults = () => ({ version: 3, rev: 0, name: '', sessions: [], draft: [] });
+const defaults = () => ({ version: 4, rev: 0, name: '', sessions: [], draft: [], difficulty: {}, claimed: [] });
 function clean(s) {
   s = { ...defaults(), ...(s || {}) };
   s.sessions = Array.isArray(s.sessions) ? s.sessions.filter(x => x && typeof x.date === 'string' && Array.isArray(x.items)) : [];
-  s.draft = Array.isArray(s.draft) ? s.draft : [];
+  s.draft = Array.isArray(s.draft) ? s.draft.filter(d => d && d.exId) : [];
+  s.difficulty = s.difficulty && typeof s.difficulty === 'object' ? { ...s.difficulty } : {};
+  s.claimed = Array.isArray(s.claimed) ? s.claimed : [];
   s.rev = +s.rev || 0; s.name = typeof s.name === 'string' ? s.name : '';
   return s;
 }
@@ -274,19 +375,27 @@ const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); r
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let S = clean(lsGet(LS, null));
 let EX = Array.isArray(lsGet(LS_EX, [])) ? lsGet(LS_EX, []) : [];
+let CH = [], players = [];
 const saveLocal = () => lsSet(LS, S);
 
 /* ---------- helpers ---------- */
 const fmt = n => Math.round(+n || 0).toLocaleString();
 const todayStr = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return todayStr(d); };
 function daysAgo(ds) { const [y, m, d] = ds.split('-').map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((t - new Date(y, m - 1, d)) / 864e5); }
-const xpFor = (baseAmount, baseXp, amount) => Math.max(0, Math.round((+amount || 0) / (+baseAmount || 1) * (+baseXp || 0)));
+const prettyDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
+const diffOf = (s, id) => Math.min(10, Math.max(1, Math.round(+(s.difficulty || {})[id]) || 1));
+const xpOf = (amount, diff) => Math.max(0, Math.round((+amount || 0) * diff));
 const totalXp = s => s.sessions.reduce((t, x) => t + (+x.xp || 0), 0);
 const recent = s => s.sessions.filter(x => { const a = daysAgo(x.date); return a >= 0 && a < 7; });
+const workouts = list => list.filter(x => !x.bonus);
 const amt = n => (Math.round(n * 100) / 100).toString();
-const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const exById = id => EX.find(e => e.id === id);
+const infoBtn = id => { const e = exById(id); return e && (e.desc || e.link) ? `<button class="info" data-info="${esc(id)}" aria-label="About ${esc(e.name)}">i</button>` : ''; };
+const tierTag = L => { const [n, c] = tierOf(L); return `<span class="tier" style="--t:${c}">${n}</span>`; };
 let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500); }
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3800); }
 function ask(msg, yes = 'OK') {
   return new Promise(res => {
     $('modalMsg').textContent = msg; $('modalYes').textContent = yes; $('modal').classList.add('open'); $('modalYes').focus();
@@ -295,35 +404,89 @@ function ask(msg, yes = 'OK') {
   });
 }
 
+/* ---------- info popover ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('.info'), pop = $('pop');
+  if (b) {
+    e.preventDefault(); e.stopPropagation();
+    const ex = exById(b.dataset.info); if (!ex) return;
+    if (!pop.hidden && pop.dataset.for === ex.id) { pop.hidden = true; return; }
+    const link = /^https?:\/\//i.test(ex.link || '') ? `<a href="${esc(ex.link)}" target="_blank" rel="noopener">Open link ↗</a>` : '';
+    pop.innerHTML = `<b>${esc(ex.name)}</b>${ex.desc ? `<p>${esc(ex.desc)}</p>` : ''}${link}`;
+    pop.dataset.for = ex.id; pop.hidden = false;
+    const r = b.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = (r.bottom + scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left + scrollX - 12, scrollX + innerWidth - w - 8)) + 'px';
+  } else if (!e.target.closest('#pop')) $('pop').hidden = true;
+}, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('pop').hidden = true; });
+
+/* ---------- level-up celebration ---------- */
+function celebrate(from, to) {
+  const [tn, tc] = tierOf(to);
+  $('luDisc').style.setProperty('--t', tc); $('luLvl').textContent = to;
+  $('luTier').textContent = tn; $('luTier').style.setProperty('--t', tc);
+  $('luTitle').textContent = titleOf(to);
+  const newTier = tierIdx(to) > tierIdx(from);
+  $('luNew').hidden = !newTier; $('luNew').textContent = `New tier unlocked: ${tn}!`; $('luNew').style.color = tc;
+  $('luNext').textContent = `Next up at level ${to + 1}: ${titleOf(to + 1)}`;
+  $('lvlup').classList.add('open'); $('luOk').focus();
+  confetti(newTier ? 260 : 140, tc);
+}
+$('luOk').onclick = () => $('lvlup').classList.remove('open');
+function confetti(n, accent) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('confetti'), x = c.getContext('2d'); c.hidden = false;
+  c.width = innerWidth; c.height = innerHeight;
+  const cols = [accent, '#e03a2f', '#2a6fdb', '#f2b705', '#2f9e5b'];
+  const ps = Array.from({ length: n }, () => ({ x: c.width / 2, y: c.height / 2.4, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 4, r: Math.random() * 6 + 4, a: Math.random() * 6, va: (Math.random() - .5) * .4, col: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  const step = t => {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const p of ps) { p.vy += .38; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.col; x.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2); x.restore(); }
+    if (t - t0 < 2600) requestAnimationFrame(step); else { x.clearRect(0, 0, c.width, c.height); c.hidden = true; }
+  };
+  requestAnimationFrame(step);
+}
+function afterXp(before) { const after = levelInfo(totalXp(S)).level; if (after > before) celebrate(before, after); return after > before; }
+
 /* ---------- pages ---------- */
-const PAGES = ['log', 'progress', 'setup'];
+const PAGES = ['log', 'progress', 'challenges', 'setup'];
 function route() {
   let p = location.hash.slice(1);
   if (!PAGES.includes(p)) { p = EX.length ? 'log' : 'setup'; try { history.replaceState(null, '', '#' + p); } catch (e) {} }
   for (const id of PAGES) $('page-' + id).hidden = id !== p;
   for (const a of document.querySelectorAll('.tabs a')) { if (a.dataset.page === p) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  $('pop').hidden = true;
 }
 window.addEventListener('hashchange', route);
 
+/* ---------- header chip ---------- */
+function renderChip() { const L = levelInfo(totalXp(S)).level; $('chip').innerHTML = `${tierTag(L)} Lv ${L} · ${esc(titleOf(L))}`; }
+
 /* ---------- LOG page ---------- */
 let picked = null, active = 0, matches = [];
-function sortedEx() { return [...EX].sort((a, b) => a.name.localeCompare(b.name)); }
+const sortedEx = () => [...EX].sort((a, b) => a.name.localeCompare(b.name));
 function renderOpts() {
   const q = $('search').value.trim().toLowerCase();
   matches = sortedEx().filter(e => e.name.toLowerCase().includes(q));
   active = Math.min(active, Math.max(0, matches.length - 1));
   $('opts').innerHTML = matches.length
-    ? matches.map((e, i) => `<li role="option" data-i="${i}" class="${i === active ? 'active' : ''}"><span>${esc(e.name)}</span><span class="muted">${amt(e.baseAmount)} ${UNITS[e.unit] || ''} = ${fmt(e.xp)} XP</span></li>`).join('')
+    ? matches.map((e, i) => `<li role="option" data-i="${i}" class="${i === active ? 'active' : ''}"><span>${esc(e.name)}</span><span class="muted">${UNITS[e.unit] || ''} · your difficulty ×${diffOf(S, e.id)}</span></li>`).join('')
     : `<li class="none">No match. <a href="#setup">Add it in Setup</a></li>`;
 }
 function openOpts(on) { $('opts').hidden = !on; $('search').setAttribute('aria-expanded', on); if (on) renderOpts(); }
 function pick(e) {
   picked = e; $('search').value = e.name; openOpts(false);
-  $('amtName').textContent = e.name; $('amtUnit').textContent = UNITS[e.unit] || '';
-  $('amtVal').value = amt(e.baseAmount); $('amount').classList.add('on'); updAmt();
-  $('amtVal').focus(); $('amtVal').select();
+  $('amtName').innerHTML = esc(e.name) + infoBtn(e.id); $('amtUnit').textContent = UNITS[e.unit] || '';
+  $('amtVal').value = e.unit === 'minutes' ? 30 : 10;
+  $('amtDiff').value = diffOf(S, e.id);
+  $('amount').classList.add('on'); updAmt(); $('amtVal').focus(); $('amtVal').select();
 }
-function updAmt() { if (picked) $('amtXp').textContent = '+' + fmt(xpFor(picked.baseAmount, picked.xp, $('amtVal').value)) + ' XP'; }
+function updAmt() {
+  if (!picked) return; const d = +$('amtDiff').value;
+  $('amtDiffV').textContent = '×' + d; $('amtXp').textContent = '+' + fmt(xpOf($('amtVal').value, d)) + ' XP';
+}
 $('search').addEventListener('focus', () => openOpts(true));
 $('search').addEventListener('input', () => { active = 0; picked = null; $('amount').classList.remove('on'); openOpts(true); });
 $('search').addEventListener('keydown', e => {
@@ -336,25 +499,27 @@ $('opts').addEventListener('mousedown', e => { const li = e.target.closest('li[d
 document.addEventListener('click', e => { if (!e.target.closest('.combo')) openOpts(false); });
 $('amtVal').addEventListener('input', updAmt);
 $('amtVal').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('amtAdd').click(); } });
+let diffT;
+function setDiff(id, v) { S.difficulty[id] = Math.min(10, Math.max(1, Math.round(v))); saveLocal(); clearTimeout(diffT); diffT = setTimeout(changed, 900); }
+$('amtDiff').addEventListener('input', () => { if (picked) { setDiff(picked.id, +$('amtDiff').value); updAmt(); renderDraft(); } });
 $('amtAdd').onclick = () => {
   const a = parseFloat($('amtVal').value);
   if (!picked || !(a > 0)) { toast('Enter how many you did.'); return; }
-  S.draft.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), exId: picked.id, name: picked.name, unit: picked.unit, amount: a, baseAmount: picked.baseAmount, baseXp: picked.xp });
+  S.draft.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), exId: picked.id, name: picked.name, unit: picked.unit, amount: a });
   picked = null; $('search').value = ''; $('amount').classList.remove('on'); saveLocal(); renderDraft(); $('search').focus();
 };
 function renderDraft() {
-  const ul = $('draft');
-  ul.innerHTML = S.draft.map(d => `<li data-id="${esc(d.id)}"><span>${esc(d.name)}</span><span><input type="number" min="0" step="any" value="${esc(amt(d.amount))}" aria-label="Amount"></span><span class="u">${UNITS[d.unit] || ''}</span><span><span class="xp">+${fmt(xpFor(d.baseAmount, d.baseXp, d.amount))}</span><button class="x" aria-label="Remove">✕</button></span></li>`).join('');
+  $('draft').innerHTML = S.draft.map(d => { const df = diffOf(S, d.exId); return `<li data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}${infoBtn(d.exId)}</span><span><input type="number" min="0" step="any" value="${esc(amt(d.amount))}" aria-label="Amount"> <span class="u">${UNITS[d.unit] || ''} ×${df}</span></span><span class="xp">+${fmt(xpOf(d.amount, df))}</span><button class="x" aria-label="Remove">✕</button></li>`; }).join('');
   $('draftEmpty').hidden = S.draft.length > 0;
   updDraftTotal();
 }
 function updDraftTotal() {
-  const t = S.draft.reduce((s, d) => s + xpFor(d.baseAmount, d.baseXp, d.amount), 0);
-  $('draftXp').textContent = fmt(t) + ' XP'; $('finishBtn').disabled = !S.draft.length;
+  $('draftXp').textContent = fmt(S.draft.reduce((s, d) => s + xpOf(d.amount, diffOf(S, d.exId)), 0)) + ' XP';
+  $('finishBtn').disabled = !S.draft.length;
 }
 $('draft').addEventListener('input', e => {
   const li = e.target.closest('li'); const d = S.draft.find(x => x.id === li.dataset.id); if (!d) return;
-  d.amount = parseFloat(e.target.value) || 0; li.querySelector('.xp').textContent = '+' + fmt(xpFor(d.baseAmount, d.baseXp, d.amount));
+  d.amount = parseFloat(e.target.value) || 0; li.querySelector('.xp').textContent = '+' + fmt(xpOf(d.amount, diffOf(S, d.exId)));
   updDraftTotal(); saveLocal();
 });
 $('draft').addEventListener('click', e => {
@@ -362,38 +527,41 @@ $('draft').addEventListener('click', e => {
   const id = e.target.closest('li').dataset.id; S.draft = S.draft.filter(x => x.id !== id); saveLocal(); renderDraft();
 });
 $('finishBtn').onclick = () => {
-  const items = S.draft.filter(d => d.amount > 0).map(d => ({ name: d.name, unit: d.unit, amount: d.amount, xp: xpFor(d.baseAmount, d.baseXp, d.amount) }));
+  const items = S.draft.filter(d => d.amount > 0).map(d => { const df = diffOf(S, d.exId); return { exId: d.exId, name: d.name, unit: d.unit, amount: d.amount, diff: df, xp: xpOf(d.amount, df) }; });
   if (!items.length) { toast('Add at least one exercise with an amount.'); return; }
   const date = $('wdate').value || todayStr();
   if (daysAgo(date) < 0) { toast("You can't log a workout in the future."); return; }
-  const before = levelInfo(totalXp(S)).level;
-  const xp = items.reduce((t, i) => t + i.xp, 0);
+  const before = levelInfo(totalXp(S)).level, xp = items.reduce((t, i) => t + i.xp, 0);
   S.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date, items, xp, loggedAt: Date.now() });
   S.draft = []; changed();
-  const after = levelInfo(totalXp(S)).level;
-  toast(after > before ? `Level up! You're now level ${after}. (+${fmt(xp)} XP)` : `Workout saved! +${fmt(xp)} XP`);
+  if (!afterXp(before)) toast(`Workout saved! +${fmt(xp)} XP`);
+  checkChallenges();
 };
 
 /* ---------- PROGRESS page ---------- */
 function renderProgress() {
-  const xp = totalXp(S), L = levelInfo(xp), r = recent(S);
-  $('lvl').textContent = L.level;
+  const xp = totalXp(S), L = levelInfo(xp), r = recent(S), rw = workouts(r), [tn, tc] = tierOf(L.level);
+  $('disc').style.setProperty('--t', tc); $('xpbar').style.setProperty('--t', tc);
+  $('lvl').textContent = L.level; $('tierName').textContent = tn; $('tierName').style.setProperty('--t', tc);
+  $('title').textContent = titleOf(L.level);
+  $('nextTitle').textContent = `Next: ${titleOf(L.level + 1)}`;
   $('xpFill').style.width = (L.into / L.need * 100).toFixed(1) + '%';
   $('xpText').textContent = `${fmt(L.into)} / ${fmt(L.need)} XP to level ${L.level + 1}`;
+  $('ladder').innerHTML = TIERS.map(([n, c], i) => `<span class="tier${i <= tierIdx(L.level) ? ' on' : ''}" style="--t:${c}" title="Levels ${tierRange(i)}">${n} ${tierRange(i)}</span>`).join('');
   $('sTotal').textContent = fmt(xp);
   $('sWeek').textContent = fmt(r.reduce((t, x) => t + x.xp, 0));
-  $('sCount').textContent = S.sessions.length;
-  const per = Math.min(6, r.length), hs = [190, 180, 166, 150];
+  $('sCount').textContent = workouts(S.sessions).length;
+  const per = Math.min(6, rw.length), hs = [190, 180, 166, 150];
   let p = '';
   for (let i = 0; i < per; i++) {
     const h = hs[i % 4], c = PLATES[i % 4], y = 105 - h / 2;
     p += `<rect x="${158 - i * 24}" y="${y}" width="20" height="${h}" rx="4" fill="${c}"/><rect x="${422 + i * 24}" y="${y}" width="20" height="${h}" rx="4" fill="${c}"/>`;
   }
   $('barbell').innerHTML = `<ellipse cx="300" cy="200" rx="240" ry="6" fill="var(--line)"/><rect x="10" y="99" width="580" height="12" rx="6" fill="var(--bar)"/><rect x="182" y="88" width="10" height="34" rx="3" fill="var(--bar)"/><rect x="408" y="88" width="10" height="34" rx="3" fill="var(--bar)"/>` + p;
-  $('plateText').textContent = r.length ? `${r.length} workout${r.length === 1 ? '' : 's'} in the last 7 days. Each one loads a plate.` : 'Empty bar. Each workout in the last 7 days loads a plate.';
+  $('plateText').textContent = rw.length ? `${rw.length} workout${rw.length === 1 ? '' : 's'} in the last 7 days. Each one loads a plate.` : 'Empty bar. Each workout in the last 7 days loads a plate.';
   const list = [...S.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.loggedAt - a.loggedAt);
   $('histEmpty').hidden = list.length > 0;
-  $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div><button class="x" aria-label="Delete workout">✕</button></li>`).join('');
+  $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${s.bonus ? esc(s.items[0]?.name || 'Challenge bonus') : esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}${i.diff > 1 ? ' ×' + i.diff : ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div>${s.bonus ? '' : '<button class="x" aria-label="Delete workout">✕</button>'}</li>`).join('');
   renderBoard();
 }
 $('hist').addEventListener('click', async e => {
@@ -402,42 +570,140 @@ $('hist').addEventListener('click', async e => {
   if (!(await ask(`Delete this workout from ${s.date}? Its ${fmt(s.xp)} XP will be taken back.`, 'Delete'))) return;
   S.sessions = S.sessions.filter(x => x !== s); changed();
 });
+function renderBoard() {
+  let list = players.filter(p => p.id !== uid).map(p => ({ name: p.name, s: clean(p.state) }));
+  list.push({ name: S.name, s: S, mine: true });
+  list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length }; })
+    .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
+  $('board').innerHTML = list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td></tr>`).join('');
+}
+
+/* ---------- CHALLENGES page ---------- */
+const nameOf = id => id === uid ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
+const stateOf = id => id === uid ? S : clean(players.find(p => p.id === id)?.state);
+const chProgress = ch => stateOf(ch.to).sessions.filter(x => !x.bonus && x.date >= ch.startDate && x.date <= ch.deadline)
+  .reduce((t, x) => t + x.items.filter(i => i.exId === ch.exId).reduce((a, i) => a + (+i.amount || 0), 0), 0);
+function chStatus(ch) {
+  const today = todayStr();
+  if (ch.status === 'declined' || ch.status === 'completed') return ch.status;
+  if (ch.status === 'pending') return today > ch.deadline ? 'expired' : 'pending';
+  if (chProgress(ch) >= ch.target) return 'completed';
+  return today > ch.deadline ? 'missed' : 'active';
+}
+const ST_LABEL = { pending: 'Waiting for answer', active: 'In progress', completed: 'Completed', missed: 'Missed', declined: 'Declined', expired: 'Expired' };
+function chCard(ch, mine) {
+  const st = chStatus(ch), prog = chProgress(ch), pct = Math.min(100, prog / ch.target * 100), u = UNITS[ch.unit] || '';
+  const who = mine ? `${esc(nameOf(ch.from))} challenged you` : `You challenged ${esc(nameOf(ch.to))}`;
+  let acts = '';
+  if (mine && st === 'pending') acts = `<button class="btn go" data-act="accept">Accept</button><button class="btn" data-act="decline">Decline</button>`;
+  else if (!mine && (st === 'pending' || st === 'active')) acts = `<button class="btn" data-act="cancel">Cancel challenge</button>`;
+  else if (st !== 'pending' && st !== 'active') acts = `<button class="btn" data-act="remove">Remove</button>`;
+  const bonus = Math.round(ch.target * diffOf(stateOf(ch.to), ch.exId) * 0.5);
+  return `<div class="card" data-id="${esc(ch.id)}"><div class="hd"><span class="muted">${who}</span><span class="st ${st}">${ST_LABEL[st]}</span></div>
+    <div class="what">${esc(amt(ch.target))} ${u} of ${esc(ch.exName)}${infoBtn(ch.exId)}&nbsp;<span class="muted">by ${esc(prettyDate(ch.deadline))}</span></div>
+    ${ch.note ? `<q>${esc(ch.note)}</q>` : ''}
+    ${st === 'pending' || st === 'declined' || st === 'expired' ? '' : `<div class="pbar"><span style="width:${pct.toFixed(1)}%"></span></div><div class="muted" style="font-size:13px">${esc(amt(prog))} / ${esc(amt(ch.target))} ${u} · bonus ${fmt(bonus)} XP</div>`}
+    ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+function renderChallenges() {
+  const others = players.filter(p => p.id !== uid);
+  const prevTo = $('chTo').value, prevEx = $('chEx').value;
+  $('chTo').innerHTML = others.length ? others.map(p => `<option value="${esc(p.id)}">${esc(p.name || 'Unnamed player')}</option>`).join('') : '<option value="">No other players yet</option>';
+  $('chEx').innerHTML = EX.length ? sortedEx().map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('') : '<option value="">No exercises yet</option>';
+  if (prevTo) $('chTo').value = prevTo; if (prevEx) $('chEx').value = prevEx;
+  $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps';
+  $('chOffline').hidden = !!fs; $('chForm').hidden = !fs;
+  const done = c => ['completed', 'missed', 'declined', 'expired'].includes(chStatus(c));
+  const sortC = (a, b) => (b.createdAt || 0) - (a.createdAt || 0);
+  const mine = CH.filter(c => c.to === uid && !done(c)).sort(sortC), sent = CH.filter(c => c.from === uid && !done(c)).sort(sortC);
+  const fin = CH.filter(c => (c.to === uid || c.from === uid) && done(c)).sort(sortC).slice(0, 20);
+  const empty = t => `<p class="empty">${t}</p>`;
+  $('chMine').innerHTML = mine.length ? mine.map(c => chCard(c, true)).join('') : empty('No challenges for you right now.');
+  $('chSent').innerHTML = sent.length ? sent.map(c => chCard(c, false)).join('') : empty("You haven't challenged anyone yet.");
+  $('chDone').innerHTML = fin.length ? fin.map(c => chCard(c, c.to === uid)).join('') : empty('Nothing finished yet.');
+  const pend = CH.filter(c => c.to === uid && chStatus(c) === 'pending').length;
+  $('chBadge').hidden = !pend; $('chBadge').textContent = pend;
+}
+$('chEx').addEventListener('change', () => { $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps'; });
+$('chForm').onsubmit = async e => {
+  e.preventDefault();
+  const to = $('chTo').value, ex = exById($('chEx').value), target = parseFloat($('chTarget').value);
+  if (!fs || !to || !ex || !(target > 0)) { toast('Pick a player, an exercise and an amount.'); return; }
+  try {
+    await F.addDoc(F.collection(fs, 'challenges'), { from: uid, to, exId: ex.id, exName: ex.name, unit: ex.unit, target, startDate: todayStr(), deadline: addDays(+$('chDays').value), note: $('chNote').value.trim().slice(0, 80), status: 'pending', createdAt: Date.now(), updatedAt: Date.now() });
+    $('chNote').value = ''; toast(`Challenge sent to ${nameOf(to)}!`);
+  } catch (err) { console.warn(err); toast("Couldn't send the challenge. Check the Firestore rules."); }
+};
+$('page-challenges').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.closest('.card').dataset.id, ref = F.doc(fs, 'challenges', id);
+  try {
+    if (b.dataset.act === 'accept') { await F.updateDoc(ref, { status: 'accepted', updatedAt: Date.now() }); toast('Challenge accepted. Go get it!'); }
+    else if (b.dataset.act === 'decline') await F.updateDoc(ref, { status: 'declined', updatedAt: Date.now() });
+    else if (b.dataset.act === 'cancel' && await ask('Cancel this challenge?', 'Cancel challenge')) await F.deleteDoc(ref);
+    else if (b.dataset.act === 'remove') await F.deleteDoc(ref);
+  } catch (err) { console.warn(err); toast("Couldn't update the challenge."); }
+});
+let claiming = false;
+async function checkChallenges() {
+  if (!fs || !uid || claiming) return;
+  const due = CH.filter(c => c.to === uid && c.status === 'accepted' && !S.claimed.includes(c.id) && chProgress(c) >= c.target);
+  if (!due.length) return;
+  claiming = true;
+  const before = levelInfo(totalXp(S)).level;
+  for (const c of due) {
+    const bonus = Math.round(c.target * diffOf(S, c.exId) * 0.5);
+    S.claimed.push(c.id);
+    S.sessions.push({ id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: todayStr(), bonus: true, items: [{ name: `Challenge complete: ${amt(c.target)} ${UNITS[c.unit] || ''} of ${c.exName}`, unit: '', amount: 0, xp: bonus }], xp: bonus, loggedAt: Date.now() });
+    try { await F.updateDoc(F.doc(fs, 'challenges', c.id), { status: 'completed', updatedAt: Date.now() }); } catch (err) { console.warn(err); }
+    toast(`Challenge complete! +${fmt(bonus)} bonus XP`);
+  }
+  changed(); afterXp(before); claiming = false;
+}
 
 /* ---------- SETUP page ---------- */
 let editing = null;
-function exPreview() {
-  const b = parseFloat($('exBase').value), x = parseFloat($('exXp').value), u = $('exUnit').value;
-  $('exPreview').textContent = b > 0 && x >= 0 ? `${amt(b)} ${UNITS[u]} = ${fmt(x)} XP (${amt(x / b)} XP per ${u === 'reps' ? 'rep' : u === 'minutes' ? 'minute' : 'mile'})` : '';
-}
-['exBase', 'exXp', 'exUnit'].forEach(id => $(id).addEventListener('input', exPreview));
 function resetExForm() {
-  editing = null; $('exForm').reset(); $('exBase').value = 10; $('exXp').value = 10;
-  $('exTitle').textContent = 'Add an exercise'; $('exSave').textContent = 'Add exercise'; $('exCancel').hidden = true; exPreview();
+  editing = null; $('exForm').reset();
+  $('exTitle').textContent = 'Add an exercise'; $('exSave').textContent = 'Add exercise'; $('exCancel').hidden = true;
 }
 $('exCancel').onclick = resetExForm;
 function renderSetup() {
   const list = sortedEx();
   $('exEmpty').hidden = list.length > 0;
-  $('exList').innerHTML = list.map(e => `<li data-id="${esc(e.id)}"><div><div>${esc(e.name)}</div><div class="meta">${amt(e.baseAmount)} ${UNITS[e.unit] || ''} = ${fmt(e.xp)} XP</div></div><div class="acts"><button class="link" data-act="edit">Edit</button><button class="x" data-act="del" aria-label="Delete exercise">✕</button></div></li>`).join('');
+  $('exList').innerHTML = list.map(e => { const d = diffOf(S, e.id); return `<li data-id="${esc(e.id)}"><div><div class="nm">${esc(e.name)}${infoBtn(e.id)}</div><div class="meta">${e.unit === 'minutes' ? '1 minute' : '1 rep'} = ${d} XP for you</div></div>
+    <div class="right"><label class="diff">Your difficulty <input type="range" min="1" max="10" step="1" value="${d}" data-diff aria-label="Your difficulty for ${esc(e.name)}"><b>×${d}</b></label><button class="link" data-act="edit">Edit</button><button class="x" data-act="del" aria-label="Delete exercise">✕</button></div></li>`; }).join('');
 }
+$('exList').addEventListener('input', e => {
+  if (!e.target.matches('[data-diff]')) return;
+  const li = e.target.closest('li'), v = +e.target.value, ex = exById(li.dataset.id);
+  setDiff(li.dataset.id, v); e.target.nextElementSibling.textContent = '×' + v;
+  li.querySelector('.meta').textContent = `${ex?.unit === 'minutes' ? '1 minute' : '1 rep'} = ${v} XP for you`;
+  renderDraft();
+});
 $('exList').addEventListener('click', async e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const ex = EX.find(x => x.id === b.closest('li').dataset.id); if (!ex) return;
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const ex = exById(b.closest('li').dataset.id); if (!ex) return;
   if (b.dataset.act === 'edit') {
-    editing = ex.id; $('exName').value = ex.name; $('exUnit').value = ex.unit; $('exBase').value = ex.baseAmount; $('exXp').value = ex.xp;
-    $('exTitle').textContent = 'Edit exercise'; $('exSave').textContent = 'Save changes'; $('exCancel').hidden = false; exPreview();
+    editing = ex.id; $('exName').value = ex.name; $('exUnit').value = ex.unit === 'minutes' ? 'minutes' : 'reps'; $('exDesc').value = ex.desc || ''; $('exLink').value = ex.link || '';
+    $('exTitle').textContent = 'Edit exercise'; $('exSave').textContent = 'Save changes'; $('exCancel').hidden = false;
     $('exName').focus(); window.scrollTo({ top: 0, behavior: 'smooth' });
   } else if (await ask(`Delete "${ex.name}" for everyone? Workouts already logged keep their XP.`, 'Delete')) {
-    await removeExercise(ex.id);
+    if (!fs) { toast("Can't reach the shared exercise list right now."); return; }
+    try { await F.deleteDoc(F.doc(fs, 'exercises', ex.id)); toast('Exercise deleted.'); } catch (err) { console.warn(err); toast("Couldn't delete the exercise."); }
   }
 });
 $('exForm').onsubmit = async e => {
   e.preventDefault();
-  const name = $('exName').value.trim(), unit = $('exUnit').value, baseAmount = parseFloat($('exBase').value), xp = Math.round(parseFloat($('exXp').value));
-  if (!name || !(baseAmount > 0) || !(xp >= 0)) { toast('Fill in a name, an amount above 0 and an XP value.'); return; }
+  const name = $('exName').value.trim(), unit = $('exUnit').value, desc = $('exDesc').value.trim().slice(0, 300), link = $('exLink').value.trim().slice(0, 300);
+  if (!name) { toast('Give the exercise a name.'); return; }
+  if (link && !/^https?:\/\//i.test(link)) { toast('Links need to start with https://'); return; }
   if (EX.some(x => x.id !== editing && x.name.toLowerCase() === name.toLowerCase())) { toast('An exercise with that name already exists.'); return; }
-  const ok = await saveExercise(editing, { name, unit, baseAmount, xp });
-  if (ok) { toast(editing ? 'Exercise updated.' : `Added ${name}.`); resetExForm(); }
+  if (!fs) { toast("Can't reach the shared exercise list right now. Try again in a moment."); return; }
+  try {
+    await F.setDoc(editing ? F.doc(fs, 'exercises', editing) : F.doc(F.collection(fs, 'exercises')), { name, unit, desc, link, updatedBy: uid, updatedAt: Date.now() });
+    toast(editing ? 'Exercise updated.' : `Added ${name}.`); resetExForm();
+  } catch (err) { console.warn(err); toast("Couldn't save the exercise. Check the Firestore rules."); }
 };
 
 /* ---------- save tools ---------- */
@@ -445,12 +711,12 @@ $('name').value = S.name;
 let nameT;
 $('name').oninput = e => { S.name = e.target.value.trim(); saveLocal(); clearTimeout(nameT); nameT = setTimeout(changed, 800); };
 $('share').onclick = async () => {
-  const xp = totalXp(S), r = recent(S);
-  const text = `**${S.name || 'Someone'}** on Incremental Fitness\nLevel ${levelInfo(xp).level} · ${fmt(xp)} XP\nLast 7 days: ${r.length} workouts, ${fmt(r.reduce((t, x) => t + x.xp, 0))} XP`;
+  const xp = totalXp(S), L = levelInfo(xp).level, r = recent(S);
+  const text = `**${S.name || 'Someone'}** on Incremental Fitness\nLevel ${L} ${tierOf(L)[0]} · *${titleOf(L)}* · ${fmt(xp)} XP\nLast 7 days: ${workouts(r).length} workouts, ${fmt(r.reduce((t, x) => t + x.xp, 0))} XP`;
   try { await navigator.clipboard.writeText(text); toast('Copied! Paste it in Discord.'); } catch (e) { toast("Couldn't copy. Your browser blocked it."); }
 };
 $('export').onclick = () => {
-  const blob = new Blob([JSON.stringify({ ...S, exercises: EX }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `incremental-fitness-save-${(S.name || 'player').replace(/[^\w-]+/g, '_')}-${todayStr()}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -462,19 +728,19 @@ $('importFile').onchange = async e => {
   try { data = JSON.parse(await f.text()); if (!Array.isArray(data.sessions)) throw 0; }
   catch (err) { toast("That isn't a save file from this version of the game."); return; }
   if (!(await ask('Replace your current progress with this save file?', 'Replace'))) return;
-  const rev = S.rev; S = clean(data); S.rev = Math.max(S.rev, rev); delete S.exercises;
+  const rev = S.rev; S = clean(data); S.rev = Math.max(S.rev, rev);
   $('name').value = S.name; changed(); toast('Save loaded.');
 };
 $('reset').onclick = async () => {
   if (!(await ask('Erase ALL your workouts and XP? Download a save file first if you might want it back. Shared exercises are not affected.', 'Erase'))) return;
-  const rev = S.rev; S = defaults(); S.rev = rev; $('name').value = ''; changed();
+  const rev = S.rev, cl = S.claimed; S = defaults(); S.rev = rev; S.claimed = cl; $('name').value = ''; changed();
 };
 
 /* ---------- rendering + saving ---------- */
-function renderAll() { route(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderSetup(); }
+function renderAll() { route(); renderChip(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderChallenges(); renderSetup(); }
 function changed() { S.rev++; saveLocal(); push(); renderAll(); }
 
-/* ---------- online: Firebase leaderboard + shared exercises ---------- */
+/* ---------- online: Firebase ---------- */
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
 const firebaseConfig = {
   apiKey: "AIzaSyAKMg6YODRZebDxrr4rraEqGKXXmrF6naI",
@@ -484,7 +750,7 @@ const firebaseConfig = {
   messagingSenderId: "201221855216",
   appId: "1:201221855216:web:f20bfb45e5ae114cb2af35"
 };
-let fs = null, F = null, uid = null, writing = false, again = false, players = [];
+let fs = null, F = null, uid = null, writing = false, again = false;
 function setSync(cls, txt) { const s = $('sync'); s.className = 'sync ' + cls; s.textContent = txt; }
 async function push() {
   if (!fs || !uid) return;
@@ -494,23 +760,6 @@ async function push() {
   catch (e) { console.warn('Leaderboard save failed', e); setSync('warn', 'Saved in this browser · leaderboard sync failed'); }
   writing = false;
   if (again) { again = false; push(); }
-}
-async function saveExercise(id, data) {
-  if (!fs) { toast("Can't reach the shared exercise list right now. Try again in a moment."); return false; }
-  try { await F.setDoc(id ? F.doc(fs, 'exercises', id) : F.doc(F.collection(fs, 'exercises')), { ...data, updatedBy: uid, updatedAt: Date.now() }); return true; }
-  catch (e) { console.warn(e); toast("Couldn't save the exercise. Check the Firestore rules."); return false; }
-}
-async function removeExercise(id) {
-  if (!fs) { toast("Can't reach the shared exercise list right now."); return; }
-  try { await F.deleteDoc(F.doc(fs, 'exercises', id)); toast('Exercise deleted.'); } catch (e) { console.warn(e); toast("Couldn't delete the exercise."); }
-}
-function renderBoard() {
-  const tb = $('board');
-  let list = players.filter(p => p.id !== uid).map(p => ({ name: p.name, s: clean(p.state) }));
-  list.push({ name: S.name, s: S, mine: true });
-  list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: r.length }; })
-    .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
-  tb.innerHTML = list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}</td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td></tr>`).join('');
 }
 (async () => {
   try {
@@ -529,26 +778,33 @@ function renderBoard() {
   try {
     const snap = await F.getDoc(F.doc(fs, 'players', uid));
     const remote = snap.exists() ? clean(snap.data().state) : null;
-    if (remote && remote.sessions.length && remote.rev > S.rev) { const d = S.draft; S = remote; S.draft = d; saveLocal(); $('name').value = S.name; renderAll(); }
-    else push();
+    if (remote && remote.sessions.length && remote.rev > S.rev) { const d = S.draft; S = remote; S.draft = d; saveLocal(); $('name').value = S.name; }
+    push();
   } catch (e) { push(); }
+  renderAll();
   setSync('ok', 'Saved · on the leaderboard');
   const timer = setTimeout(() => { $('boardMsg').textContent = "Can't reach the leaderboard yet. It will update when it connects."; }, 10000);
   F.onSnapshot(F.collection(fs, 'players'), snap => {
     clearTimeout(timer);
     players = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     $('boardMsg').textContent = players.some(p => p.id !== uid) ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
-    renderBoard();
+    renderBoard(); renderChallenges();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
-    EX = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => typeof e.name === 'string' && e.baseAmount > 0);
+    EX = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => typeof e.name === 'string');
     lsSet(LS_EX, EX); renderAll();
   }, e => { console.warn(e); toast("Couldn't load the shared exercises. Check the Firestore rules."); });
+  F.onSnapshot(F.collection(fs, 'challenges'), snap => {
+    CH = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.from && c.to && c.target > 0 && typeof c.deadline === 'string');
+    const seen = lsGet(LS_SEEN, []), fresh = CH.filter(c => c.to === uid && c.status === 'pending' && !seen.includes(c.id));
+    if (fresh.length) { toast(`${nameOf(fresh[0].from)} challenged you! Check the Challenges tab.`); lsSet(LS_SEEN, [...seen, ...fresh.map(c => c.id)].slice(-200)); }
+    renderChallenges(); checkChallenges();
+  }, e => { console.warn(e); });
 })();
 
 /* ---------- start ---------- */
 $('wdate').value = todayStr(); $('wdate').max = todayStr();
-exPreview(); renderAll();
+renderAll();
 }
 </script>
 </body>

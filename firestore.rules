@@ -1,18 +1,21 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // One leaderboard entry per player. Everyone can read the board;
-    // each player can only create, change or delete their own entry.
     match /players/{uid} {
       allow read: if true;
       allow create, update: if request.auth != null && request.auth.uid == uid && request.resource.data.keys().hasOnly(['name', 'state', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() <= 24 && request.resource.data.state is map;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
-    // Shared exercise list. Everyone can read it; any player can add, edit or delete.
     match /exercises/{id} {
       allow read: if true;
-      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['name', 'unit', 'baseAmount', 'xp', 'updatedBy', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && request.resource.data.unit in ['reps', 'minutes', 'miles'] && request.resource.data.baseAmount is number && request.resource.data.baseAmount > 0 && request.resource.data.xp is number && request.resource.data.xp >= 0 && request.resource.data.xp <= 100000;
+      allow create, update: if request.auth != null && request.resource.data.keys().hasOnly(['name', 'unit', 'desc', 'link', 'updatedBy', 'updatedAt']) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40 && request.resource.data.unit in ['reps', 'minutes'] && request.resource.data.desc is string && request.resource.data.desc.size() <= 300 && request.resource.data.link is string && request.resource.data.link.size() <= 300;
       allow delete: if request.auth != null;
+    }
+    match /challenges/{id} {
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.from == request.auth.uid && request.resource.data.to is string && request.resource.data.to != request.auth.uid && request.resource.data.status == 'pending' && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.note is string && request.resource.data.note.size() <= 80 && request.resource.data.keys().hasOnly(['from', 'to', 'exId', 'exName', 'unit', 'target', 'startDate', 'deadline', 'note', 'status', 'createdAt', 'updatedAt']);
+      allow update: if request.auth != null && request.auth.uid in [resource.data.from, resource.data.to] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) && request.resource.data.status in ['pending', 'accepted', 'declined', 'completed'];
+      allow delete: if request.auth != null && request.auth.uid in [resource.data.from, resource.data.to];
     }
   }
 }
