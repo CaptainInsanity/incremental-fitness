@@ -113,6 +113,29 @@ h3{margin:18px 0 8px;font-size:16px}
 .dateRow .field{width:180px;margin-bottom:14px}
 </style>
 <section class="page" id="page-log">
+<style>
+.daily{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border-left:5px solid var(--yellow)}
+@media(max-width:620px){.daily{grid-template-columns:1fr}}
+.daily .mult{font:800 40px/1 "Barlow Condensed",sans-serif;color:var(--red);text-align:center;min-width:84px}
+.daily .mult span{display:block;font:600 12px Barlow,sans-serif;color:var(--muted);margin-top:4px}
+.daily .kick{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.daily .what{font:800 26px/1.15 "Barlow Condensed",sans-serif;display:flex;align-items:center;flex-wrap:wrap}
+.daily .pbar{height:10px;background:var(--soft);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.daily .pbar span{display:block;height:100%;background:var(--yellow)}
+.daily.done{border-left-color:var(--green)}.daily.done .pbar span{background:var(--green)}
+.streak{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.streak svg{width:16px;height:16px;color:#ef6c1a}
+</style>
+<div class="panel daily" id="daily" hidden>
+  <div class="mult" id="dMult">1.1×<span>multiplier</span></div>
+  <div>
+    <div class="kick">TODAY'S DAILY CHALLENGE</div>
+    <div class="what" id="dWhat"></div>
+    <div class="pbar"><span id="dBar" style="width:0"></span></div>
+    <div class="muted" style="font-size:14px" id="dInfo"></div>
+  </div>
+  <div><button class="btn go" id="dGo" type="button">Add to workout</button></div>
+</div>
   <div class="panel">
     <h2>Today's workout</h2>
     <div id="noEx" class="empty" hidden>No exercises set up yet. <a href="#setup">Go to Setup</a> to add your first one, like a neighborhood walk or push-ups.</div>
@@ -151,7 +174,7 @@ h3{margin:18px 0 8px;font-size:16px}
 .ttl{font-family:"Barlow Condensed",sans-serif;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05}
 .xpbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden;margin:14px 0 6px}
 .xpbar span{display:block;height:100%;background:var(--t,var(--red));border-radius:8px;transition:width .5s}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .stat{background:var(--soft);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
@@ -209,6 +232,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
         <div class="stat"><b id="sTotal">0</b><span>Total XP</span></div>
         <div class="stat"><b id="sWeek">0</b><span>XP this week</span></div>
         <div class="stat"><b id="sCount">0</b><span>Workouts all time</span></div>
+        <div class="stat"><b id="sStreak">0</b><span>Daily challenge streak</span></div>
       </div>
     </div>
     <div class="ladder" id="ladder"></div>
@@ -228,7 +252,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <div class="panel">
     <h2>Leaderboard</h2>
     <div class="tscroll"><table>
-      <thead><tr><th>#</th><th>Player</th><th class="n">Level</th><th class="n">Total XP</th><th class="n">XP (7 days)</th><th class="n">Workouts (7 days)</th></tr></thead>
+      <thead><tr><th>#</th><th>Player</th><th class="n">Level</th><th class="n">Total XP</th><th class="n">XP (7 days)</th><th class="n">Workouts (7 days)</th><th class="n">Streak</th></tr></thead>
       <tbody id="board"></tbody>
     </table></div>
     <p class="note" id="boardMsg">Connecting to the leaderboard…</p>
@@ -337,7 +361,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     </div>
   </div>
   <nav class="gnav">
-    <a href="#g-name">Your name</a><a href="#g-ex">Exercises</a><a href="#g-diff">Difficulty</a><a href="#g-log">Logging</a><a href="#g-level">Levels</a><a href="#g-race">Weekly race</a><a href="#g-ch">Challenges</a><a href="#g-int">Integrations</a><a href="#g-save">Your save</a><a href="#g-faq">FAQ</a>
+    <a href="#g-name">Your name</a><a href="#g-ex">Exercises</a><a href="#g-diff">Difficulty</a><a href="#g-log">Logging</a><a href="#g-level">Levels</a><a href="#g-race">Weekly race</a><a href="#g-ch">Challenges</a><a href="#g-daily">Daily streak</a><a href="#g-int">Integrations</a><a href="#g-save">Your save</a><a href="#g-faq">FAQ</a>
   </nav>
 
   <div class="panel gstep" id="g-name"><div class="gnum">1</div><div>
@@ -405,7 +429,21 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <a class="ggo" href="#challenges">Go to Challenges →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-int"><div class="gnum">8</div><div>
+  <div class="panel gstep" id="g-daily"><div class="gnum">8</div><div>
+    <h2>Daily challenge and streaks</h2>
+    <p>Every day you get your own random challenge, like "30 reps of Squats". It pops up the first time you open the site each day, and it sits at the top of the <b>Log workout</b> tab with a progress bar.</p>
+    <ul>
+      <li>Hit the target <b>that day</b> and every rep of that exercise you log that day pays a <b>1.1× XP multiplier</b>, including reps beyond the target.</li>
+      <li>Every day in a row you complete it adds another <b>0.1×</b>: 1.1× on day one, 1.2× on day two, 1.3× on day three, and so on.</li>
+      <li>Miss a day and your streak resets, and the next challenge starts again at 1.1×.</li>
+      <li>Only workouts logged on the day itself count, so you can't backdate your way into a streak.</li>
+      <li>Targets are based on what you usually log for that exercise, so they grow with you.</li>
+    </ul>
+    <p>Your streak shows on the Progress tab, and everyone's streak is on the leaderboard.</p>
+    <a class="ggo" href="#log">Go to today's challenge →</a>
+  </div></div>
+
+  <div class="panel gstep" id="g-int"><div class="gnum">9</div><div>
     <h2>Import from other apps (optional)</h2>
     <p>The <b>Integrations</b> tab brings in exercise from elsewhere. Right now it works with <b>FitCraft</b>, the World of Warcraft addon that prompts you to exercise during play:</p>
     <ul>
@@ -416,7 +454,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <a class="ggo" href="#integrations">Go to Integrations →</a>
   </div></div>
 
-  <div class="panel gstep" id="g-save"><div class="gnum">9</div><div>
+  <div class="panel gstep" id="g-save"><div class="gnum">10</div><div>
     <h2>Keep your progress safe</h2>
     <p>Your progress is saved automatically in this browser, and your spot on the leaderboard updates as you go. No account or password needed.</p>
     <ul>
@@ -429,7 +467,9 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
   <div class="panel faq" id="g-faq">
     <h2>FAQ</h2>
     <details><summary>Do I earn anything for not working out?</summary><p>No. There's no passive XP. The only way forward is logging real exercise.</p></details>
-    <details><summary>I logged something by mistake. Can I undo it?</summary><p>Yes. On the Progress tab, under "Your workouts", click the ✕ next to it. Its XP is taken back.</p></details>
+    <details><summary>I missed a day. Is my streak gone?</summary><p>Yes, the streak resets when a day goes by without the daily challenge done. Your XP is untouched, and today's challenge starts a new streak at 1.1×.</p></details>
+    <details><summary>Do the daily and friend challenge multipliers stack?</summary><p>Yes. They're both worked out from the XP your reps earned, so a rep that counts for both gets both bonuses.</p></details>
+    <details><summary>I logged something by mistake. Can I undo it?</summary><p>Yes. On the Progress tab, under "Your workouts", click the ✕ next to it. Its XP is taken back, and if that drops you below today's daily challenge target, the daily bonus is taken back too.</p></details>
     <details><summary>Someone changed an exercise. Does that change my old workouts?</summary><p>No. Workouts keep the XP they earned when you logged them. The same goes for difficulty changes.</p></details>
     <details><summary>Why can't I see my friend?</summary><p>They need to type a name at the top of the page. Players without a name are hidden from the leaderboard, the race and the challenge list.</p></details>
     <details><summary>Can other players see my workouts?</summary><p>The game only shows others your name, level, XP and race progress. The workout data behind the leaderboard isn't secret, though, so anyone determined could look at it. Don't put anything private in your name or in exercise descriptions.</p></details>
@@ -512,6 +552,14 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="modal"><div class="box" role="dialog" aria-modal="true"><p id="modalMsg"></p><div class="acts"><button class="btn" id="modalNo">Cancel</button><button class="btn go" id="modalYes">OK</button></div></div></div>
 <div class="pop" id="pop" hidden></div>
+<div class="lvlup" id="dailyPop"><div class="card2" role="dialog" aria-modal="true" aria-labelledby="dpWhat">
+  <div class="kick" style="color:#c78a00">DAILY CHALLENGE</div>
+  <div class="disc" style="--t:#f2b705"><span id="dpMult" style="font-size:44px">1.1×</span></div>
+  <div class="ttl" id="dpWhat"></div>
+  <p id="dpInfo" style="margin:10px 0 6px"></p>
+  <p class="muted" id="dpStreak" style="margin:0 0 16px"></p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn" id="dpLater" type="button">Later</button><button class="btn go" id="dpGo" type="button">Log it now</button></div>
+</div></div>
 <div class="lvlup" id="lvlup"><div class="card2" role="dialog" aria-modal="true" aria-labelledby="luTitle">
   <div class="kick">LEVEL UP!</div>
   <div class="disc" id="luDisc"><span id="luLvl"></span></div>
@@ -558,6 +606,7 @@ function clean(s) {
   s.difficulty = s.difficulty && typeof s.difficulty === 'object' ? { ...s.difficulty } : {};
   s.claimed = Array.isArray(s.claimed) ? s.claimed : [];
   s.integrations = s.integrations && typeof s.integrations === 'object' ? s.integrations : {};
+  s.daily = s.daily && typeof s.daily === 'object' ? s.daily : { days: {} };
   s.rev = +s.rev || 0; s.name = typeof s.name === 'string' ? s.name : '';
   return s;
 }
@@ -727,7 +776,8 @@ $('finishBtn').onclick = () => {
   const before = levelInfo(totalXp(S)).level, xp = items.reduce((t, i) => t + i.xp, 0);
   S.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date, items, xp, loggedAt: Date.now() });
   S.draft = []; changed();
-  if (!afterXp(before)) toast(`Workout saved! +${fmt(xp)} XP`);
+  const dm = lastDailyMsg;
+  if (!afterXp(before)) toast(dm || `Workout saved! +${fmt(xp)} XP`); else if (dm) setTimeout(() => toast(dm), 400);
   checkChallenges();
 };
 
@@ -1004,6 +1054,7 @@ function renderProgress() {
   $('sTotal').textContent = fmt(xp);
   $('sWeek').textContent = fmt(weekXp(S));
   $('sCount').textContent = workouts(S.sessions).length;
+  $('sStreak').textContent = streakOf(S) + (streakOf(S) === 1 ? ' day' : ' days');
   renderRace();
   const list = [...S.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.loggedAt - a.loggedAt);
   $('histEmpty').hidden = list.length > 0;
@@ -1019,9 +1070,9 @@ $('hist').addEventListener('click', async e => {
 function renderBoard() {
   let list = others().map(p => ({ name: p.name, s: clean(p.state) }));
   if (S.name.trim()) list.push({ name: S.name, s: S, mine: true });
-  list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length }; })
+  list = list.map(p => { const r = recent(p.s), xp = totalXp(p.s); return { ...p, xp, lvl: levelInfo(xp).level, wxp: r.reduce((t, x) => t + (+x.xp || 0), 0), wn: workouts(r).length, st: streakOf(p.s) }; })
     .sort((a, b) => b.xp - a.xp || b.wxp - a.wxp);
-  $('board').innerHTML = (S.name.trim() ? '' : '<tr><td colspan="6" class="muted" style="text-align:center">Type your name at the top to join the leaderboard.</td></tr>') + list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td></tr>`).join('');
+  $('board').innerHTML = (S.name.trim() ? '' : '<tr><td colspan="7" class="muted" style="text-align:center">Type your name at the top to join the leaderboard.</td></tr>') + list.map((p, i) => `<tr class="${p.mine ? 'me' : ''}"><td class="rank">${i + 1}</td><td>${esc(p.name || 'Unnamed player')}${p.mine ? '<span class="you">you</span>' : ''}<span class="sub">${tierTag(p.lvl)} ${esc(titleOf(p.lvl))}</span></td><td class="n">${p.lvl}</td><td class="n">${fmt(p.xp)}</td><td class="n">${fmt(p.wxp)}</td><td class="n">${p.wn}</td><td class="n">${p.st ? `<span class="streak">${FLAME} ${p.st}</span>` : '0'}</td></tr>`).join('');
 }
 
 /* ---------- CHALLENGES page ---------- */
@@ -1288,6 +1339,87 @@ $('integList').addEventListener('change', async e => {
   }
 });
 
+/* ---------- DAILY CHALLENGE + STREAK ----------
+   Each player gets one random exercise target per day. Logging it that same day pays a multiplier on
+   all XP from that exercise that day: 1.1x, plus 0.1x for every day in a row before it. Only workouts
+   logged on the day itself count, so nobody can backfill a streak. */
+const LS_DAILY_SEEN = 'incrementalFitness.dailySeen';
+const DAILY_BASE = 1.1, DAILY_STEP = 0.1;
+const FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2s5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-4 1-6.5 1-8.5z"/></svg>';
+const dayBefore = ds => { const [y, m, d] = ds.split('-').map(Number); return todayStr(new Date(y, m - 1, d - 1)); };
+function hashStr(t) { let h = 2166136261; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const round5 = n => Math.max(5, Math.round(n / 5) * 5);
+function dailyFor(date) {
+  const D = S.daily ||= { days: {} }; D.days ||= {};
+  // Today's exercise was deleted from the shared list before you finished it: pick a new one.
+  if (D.days[date] && date === todayStr() && EX.length && !exById(D.days[date].exId) && !dailyDone(S, date)) delete D.days[date];
+  if (D.days[date] || date !== todayStr() || !EX.length) return D.days[date] || null;
+  // Same pick on every reload: seeded by player id and date.
+  const r = rng(hashStr((S.pid || S.name || 'player') + date)), list = [...EX].sort((a, b) => a.id < b.id ? -1 : 1);
+  const ex = list[Math.floor(r() * list.length)];
+  const past = S.sessions.filter(x => !x.bonus).flatMap(x => x.items.filter(i => i.exId === ex.id).map(i => +i.amount || 0)).filter(a => a > 0);
+  const avg = past.length ? past.reduce((t, a) => t + a, 0) / past.length : 0;
+  const target = ex.unit === 'minutes'
+    ? (avg ? Math.min(90, round5(avg * (0.9 + r() * 0.4))) : 10 + 5 * Math.floor(r() * 5))
+    : (avg ? Math.min(200, Math.max(10, round5(avg * (0.9 + r() * 0.4)))) : 20 + 5 * Math.floor(r() * 7));
+  D.days[date] = { exId: ex.id, exName: ex.name, unit: ex.unit, target };
+  saveLocal(); return D.days[date];
+}
+const loggedOnDay = (s, date, exId) => s.sessions.filter(x => !x.bonus && x.date === date && todayStr(new Date(x.loggedAt || 0)) === date).flatMap(x => x.items.filter(i => i.exId === exId));
+const dailyAmount = (s, date) => { const c = s.daily?.days?.[date]; return c ? loggedOnDay(s, date, c.exId).reduce((t, i) => t + (+i.amount || 0), 0) : 0; };
+const dailyDone = (s, date) => { const c = s.daily?.days?.[date]; return !!c && dailyAmount(s, date) >= c.target; };
+function streakBefore(s, date) { let n = 0, d = dayBefore(date); while (dailyDone(s, d) && n < 3660) { n++; d = dayBefore(d); } return n; }
+const multFor = (s, date) => Math.round((DAILY_BASE + DAILY_STEP * streakBefore(s, date)) * 10) / 10;
+// Current streak: counts today if done, otherwise stays alive through today from yesterday.
+function streakOf(s) { const t = todayStr(); return dailyDone(s, t) ? streakBefore(s, t) + 1 : streakBefore(s, t); }
+let lastDailyMsg = '';
+function settleDaily() {
+  const t = todayStr(), c = dailyFor(t); lastDailyMsg = '';
+  const i = S.sessions.findIndex(x => x.dailyFor === t);
+  if (!c || !dailyDone(S, t)) { if (i >= 0) S.sessions.splice(i, 1); return; }
+  const m = multFor(S, t), base = loggedOnDay(S, t, c.exId).reduce((a, x) => a + (+x.xp || 0), 0), bonus = Math.round(base * (m - 1));
+  const item = { name: `Daily challenge: ${m.toFixed(1)}× XP on ${c.exName}`, unit: '', amount: 0, xp: bonus };
+  if (i >= 0) { S.sessions[i].items = [item]; S.sessions[i].xp = bonus; return; }
+  S.sessions.push({ id: 'd' + Date.now().toString(36), date: t, bonus: true, dailyFor: t, items: [item], xp: bonus, loggedAt: Date.now() });
+  lastDailyMsg = `Daily challenge complete! ${m.toFixed(1)}× XP (+${fmt(bonus)}). Streak: ${streakOf(S)} day${streakOf(S) === 1 ? '' : 's'}.`;
+}
+function startDaily(c) {
+  const ex = exById(c.exId); if (!ex) return;
+  location.hash = '#log';
+  setTimeout(() => { pick(ex); $('amtVal').value = amt(Math.max(c.target - dailyAmount(S, todayStr()), 1)); updAmt(); }, 50);
+}
+function renderDaily() {
+  const t = todayStr(), c = dailyFor(t), box = $('daily');
+  if (!c || !exById(c.exId)) { box.hidden = true; return; }
+  const done = dailyDone(S, t), have = dailyAmount(S, t), m = multFor(S, t), st = streakOf(S), u = UNITS[c.unit] || '';
+  box.hidden = false; box.classList.toggle('done', done);
+  $('dMult').innerHTML = `${m.toFixed(1)}×<span>${done ? 'earned' : 'multiplier'}</span>`;
+  $('dWhat').innerHTML = `${esc(amt(c.target))} ${u} of ${esc(c.exName)}${infoBtn(c.exId)}`;
+  $('dBar').style.width = Math.min(100, have / c.target * 100).toFixed(1) + '%';
+  $('dInfo').innerHTML = (done
+    ? `Done! Every ${esc(c.exName)} rep you log today pays ${m.toFixed(1)}×. Tomorrow's challenge pays ${(m + DAILY_STEP).toFixed(1)}×.`
+    : `${esc(amt(have))} / ${esc(amt(c.target))} ${u} so far. Log it today for ${m.toFixed(1)}× XP on all your ${esc(c.exName)} today.`) +
+    ` <span class="streak">${FLAME} ${st} day streak</span>`;
+  $('dGo').hidden = done;
+}
+function maybeDailyPopup() {
+  const t = todayStr(), c = dailyFor(t);
+  if (!c || !exById(c.exId) || dailyDone(S, t) || (!S.name && !S.sessions.length) || lsGet(LS_DAILY_SEEN, '') === t) return;
+  if ($('lvlup').classList.contains('open')) return;
+  lsSet(LS_DAILY_SEEN, t);
+  const m = multFor(S, t), st = streakOf(S);
+  $('dpMult').textContent = m.toFixed(1) + '×';
+  $('dpWhat').textContent = `${amt(c.target)} ${UNITS[c.unit] || ''} of ${c.exName}`;
+  $('dpInfo').textContent = `Finish it today and every ${c.exName} rep you log today earns ${m.toFixed(1)}× XP.`;
+  $('dpStreak').textContent = st ? `You're on a ${st} day streak. Keep it alive and tomorrow pays ${(m + DAILY_STEP).toFixed(1)}×.` : 'Start a streak: each day in a row adds another 0.1× to the multiplier.';
+  $('dailyPop').classList.add('open'); $('dpGo').focus();
+}
+$('dpLater').onclick = () => $('dailyPop').classList.remove('open');
+$('dpGo').onclick = () => { $('dailyPop').classList.remove('open'); const c = dailyFor(todayStr()); if (c) startDaily(c); };
+$('dGo').onclick = () => { const c = dailyFor(todayStr()); if (c) startDaily(c); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { renderDaily(); maybeDailyPopup(); } });
+
 /* ---------- SETUP page ---------- */
 let editing = null;
 function resetExForm() {
@@ -1366,8 +1498,8 @@ $('reset').onclick = async () => {
 };
 
 /* ---------- rendering + saving ---------- */
-function renderAll() { route(); renderChip(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderChallenges(); renderIntegrations(); renderSetup(); }
-function changed() { S.rev++; saveLocal(); push(); renderAll(); }
+function renderAll() { route(); renderChip(); $('noEx').hidden = EX.length > 0; $('logUI').hidden = !EX.length; renderDraft(); renderProgress(); renderChallenges(); renderIntegrations(); renderSetup(); renderDaily(); }
+function changed() { settleDaily(); S.rev++; saveLocal(); push(); renderAll(); }
 
 /* ---------- online: Firebase ---------- */
 const FB = 'https://www.gstatic.com/firebasejs/10.14.1/';
@@ -1435,7 +1567,7 @@ async function push() {
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
     EX = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => typeof e.name === 'string');
-    lsSet(LS_EX, EX); renderAll();
+    lsSet(LS_EX, EX); renderAll(); maybeDailyPopup();
   }, e => { console.warn(e); toast("Couldn't load the shared exercises. Check the Firestore rules."); });
   F.onSnapshot(F.collection(fs, 'challenges'), snap => {
     CH = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(c => c.from && c.to && c.target > 0 && typeof c.deadline === 'string');
@@ -1447,7 +1579,7 @@ async function push() {
 
 /* ---------- start ---------- */
 $('wdate').value = todayStr(); $('wdate').max = todayStr();
-renderAll();
+renderAll(); setTimeout(maybeDailyPopup, 600);
 }
 </script>
 </body>
