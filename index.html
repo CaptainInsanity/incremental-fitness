@@ -9,7 +9,7 @@
 <style>
 /* VOICE: gym floor, upbeat and punchy, a little competitive.
    IDEA: a gym whiteboard: log the session, level up through tiers, call out your friends.
-   PICTURE: a big level badge in its tier colour with an XP bar; a barbell that loads a plate per workout this week.
+   PICTURE: a big level badge in its tier colour with an XP bar; a running track where everyone with a workout this week races, one lap per 100 XP.
    COLOUR and TYPE: chalk white / rubber-floor charcoal, bumper-plate red, blue, yellow, green; tier metals; Barlow Condensed numbers, Barlow body.
    LAYOUT: header + tabs (Log, Progress, Challenges, Setup), one page at a time. */
 :root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#121316);--panel:light-dark(#ffffff,#1b1d22);--line:light-dark(#dedcd5,#2c2f37);--ink:light-dark(#16181c,#f1f1ee);--muted:light-dark(#5f636b,#9a9fa8);--soft:light-dark(#f0efea,#24272e);--red:#e03a2f;--blue:#2a6fdb;--yellow:#f2b705;--green:#2f9e5b;--bar:light-dark(#8b9099,#a9aeb6)}
@@ -150,12 +150,29 @@ h3{margin:18px 0 8px;font-size:16px}
 .ttl{font-family:"Barlow Condensed",sans-serif;font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.05}
 .xpbar{height:14px;background:var(--soft);border-radius:8px;overflow:hidden;margin:14px 0 6px}
 .xpbar span{display:block;height:100%;background:var(--t,var(--red));border-radius:8px;transition:width .5s}
-.bar-fig svg{width:100%;height:auto;display:block}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .stat{background:var(--soft);border-radius:12px;padding:12px 14px}
 .stat b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.1}
 .stat span{font-size:13px;color:var(--muted)}
 @media(max-width:480px){.stats{grid-template-columns:1fr}}
+.racehd{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.race{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;align-items:center}
+@media(max-width:760px){.race{grid-template-columns:1fr}}
+.trackfig svg{width:100%;height:auto;display:block}
+.runner{transition:transform .9s cubic-bezier(.3,.8,.3,1)}
+.runner text{font:800 13px "Barlow Condensed",sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.lapList{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lapList li{display:grid;grid-template-columns:22px 16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--soft)}
+.lapList li.me{outline:2px solid var(--red)}
+.lapList .pos{font:800 18px "Barlow Condensed",sans-serif;color:var(--muted)}
+.lapList .dot{width:14px;height:14px;border-radius:50%}
+.lapList .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lapList .sub{font-size:12px;color:var(--muted)}
+.lapList .lp{text-align:right;white-space:nowrap}
+.lapList .lp b{font:800 26px/1 "Barlow Condensed",sans-serif;display:block}
+.lapList .lp span{font-size:11px;color:var(--muted)}
+.lapbar{height:5px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}
+.lapbar i{display:block;height:100%;background:var(--c)}
 .ladder{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
 .ladder .tier{opacity:.35}.ladder .tier.on{opacity:1}
 .tscroll{overflow-x:auto}
@@ -181,17 +198,23 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
         <div class="xpbar" id="xpbar"><span id="xpFill" style="width:0"></span></div>
         <div class="muted" id="xpText"></div>
       </div>
-      <div class="bar-fig">
-        <svg id="barbell" viewBox="0 0 600 210" role="img" aria-label="Barbell with one plate per workout in the last 7 days"></svg>
-        <div class="muted" id="plateText" style="font-size:14px"></div>
+      <div class="stats">
+        <div class="stat"><b id="sTotal">0</b><span>Total XP</span></div>
+        <div class="stat"><b id="sWeek">0</b><span>XP this week</span></div>
+        <div class="stat"><b id="sCount">0</b><span>Workouts all time</span></div>
       </div>
     </div>
     <div class="ladder" id="ladder"></div>
-    <div class="stats">
-      <div class="stat"><b id="sTotal">0</b><span>Total XP</span></div>
-      <div class="stat"><b id="sWeek">0</b><span>XP in the last 7 days</span></div>
-      <div class="stat"><b id="sCount">0</b><span>Workouts all time</span></div>
+  </div>
+  <div class="panel">
+    <div class="racehd"><h2>This week's race</h2><span class="muted" id="raceSub"></span></div>
+    <div class="race">
+      <div class="trackfig"><svg id="track" viewBox="0 0 600 300" role="img" aria-label="Running track showing each player's progress this week"></svg></div>
+      <div class="laps">
+        <ol class="lapList" id="lapList"></ol>
+      </div>
     </div>
+    <p class="note">Everyone who works out this week is on the track. Every 100 XP is one lap. The race resets every Sunday.</p>
   </div>
   <div class="panel">
     <h2>Leaderboard</h2>
@@ -357,7 +380,6 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
 {
 const LS = 'incrementalFitness.v3', LS_EX = 'incrementalFitness.exercises', LS_SEEN = 'incrementalFitness.seenChallenges';
 const UNITS = { reps: 'reps', minutes: 'min', miles: 'mi' };
-const PLATES = ['var(--red)', 'var(--blue)', 'var(--yellow)', 'var(--green)'];
 const $ = id => document.getElementById(id);
 
 /* ---------- levels: each level needs 5% more XP than the one before ---------- */
@@ -560,6 +582,59 @@ $('finishBtn').onclick = () => {
   checkChallenges();
 };
 
+/* ---------- weekly race (weeks start on Sunday) ---------- */
+const LAP = 100;
+function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - d.getDay()); return todayStr(d); }
+const weekXp = s => { const ws = weekStart(), t = todayStr(); return s.sessions.filter(x => x.date >= ws && x.date <= t).reduce((a, x) => a + (+x.xp || 0), 0); };
+const RUNNER_COLORS = ['#2a6fdb', '#d29e00', '#2f9e5b', '#8c52d9', '#ef6c1a', '#d63384', '#2fa39b', '#5f636b'];
+// Track geometry: two 300-unit straights joined by half circles centred at x=150 and x=450, y=150.
+// Lanes run between radius 64 (infield) and 136 (outside edge). Runners go anticlockwise from the
+// finish line in the middle of the bottom straight.
+const LANES = 6, IN_R = 64, OUT_R = 136, LANE_W = (OUT_R - IN_R) / LANES;
+function trackPoint(frac, r) {
+  const half = 150, arc = Math.PI * r, P = 4 * half + 2 * arc;
+  let d = ((frac % 1) + 1) % 1 * P;
+  if (d < half) return [300 + d, 150 + r]; d -= half;
+  if (d < arc) { const a = Math.PI / 2 - d / r; return [450 + r * Math.cos(a), 150 + r * Math.sin(a)]; } d -= arc;
+  if (d < 2 * half) return [450 - d, 150 - r]; d -= 2 * half;
+  if (d < arc) { const a = -Math.PI / 2 - d / r; return [150 + r * Math.cos(a), 150 + r * Math.sin(a)]; } d -= arc;
+  return [150 + d, 150 + r];
+}
+const stadium = r => `M150 ${150 - r}H450A${r} ${r} 0 0 1 450 ${150 + r}H150A${r} ${r} 0 0 1 150 ${150 - r}Z`;
+function renderRace() {
+  const runners = [{ id: me || 'me', name: S.name || 'You', wxp: weekXp(S), mine: true }]
+    .concat(players.filter(p => p.id !== me).map(p => ({ id: p.id, name: p.name || 'Unnamed player', wxp: weekXp(clean(p.state)) })))
+    .filter(r => r.wxp > 0).sort((a, b) => b.wxp - a.wxp);
+  let ci = 0; for (const r of runners) r.color = r.mine ? '#e03a2f' : RUNNER_COLORS[ci++ % RUNNER_COLORS.length];
+  const ws = weekStart(), [y, m, d] = ws.split('-').map(Number), left = 7 - new Date().getDay();
+  $('raceSub').textContent = `Week of ${new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · ${left === 1 ? 'last day' : left + ' days left'}`;
+  let lanes = '';
+  for (let i = 1; i < LANES; i++) lanes += `<path d="${stadium(IN_R + i * LANE_W)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1"/>`;
+  const svg = $('track');
+  const prev = {}; for (const g of svg.querySelectorAll('.runner')) prev[g.dataset.id] = g.getAttribute('transform');
+  svg.innerHTML = `<path d="${stadium(OUT_R + 6)}" style="fill:var(--line)"/>
+    <path d="${stadium(OUT_R)}" fill="#c4553b"/>${lanes}
+    <path d="${stadium(IN_R)}" fill="#3f8f4a" stroke="#fff" stroke-width="2"/>
+    <path d="${stadium(OUT_R)}" fill="none" stroke="#fff" stroke-width="2"/>
+    <path d="${stadium(IN_R - 14)}" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>
+    <line x1="300" y1="${150 + IN_R}" x2="300" y2="${150 + OUT_R}" stroke="#fff" stroke-width="5" stroke-dasharray="4 4"/>
+    <text x="300" y="150" text-anchor="middle" dominant-baseline="central" fill="rgba(255,255,255,.85)" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="20">${runners.length ? (runners.length === 1 ? '1 RUNNER' : runners.length + ' RUNNERS') : 'NO ONE YET'}</text>
+    <text x="300" y="${150 + IN_R - 12}" text-anchor="middle" fill="rgba(255,255,255,.8)" font-size="12" font-weight="600" font-family="Barlow,sans-serif">START / FINISH</text>` +
+    runners.map((r, i) => {
+      const [x, yy] = trackPoint((r.wxp % LAP) / LAP, IN_R + LANE_W * (i % LANES + .5));
+      const t = `translate(${x.toFixed(1)} ${yy.toFixed(1)})`, from = prev[r.id] || `translate(300 ${150 + IN_R + LANE_W * (i % LANES + .5)})`;
+      return `<g class="runner" data-id="${esc(r.id)}" data-to="${t}" transform="${from}"><title>${esc(r.name)}: ${Math.floor(r.wxp / LAP)} laps</title>
+        <circle r="${r.mine ? 12 : 10}" fill="${r.color}" stroke="#fff" stroke-width="${r.mine ? 3 : 2}"/><text>${esc((r.name.trim()[0] || '?').toUpperCase())}</text></g>`;
+    }).join('');
+  requestAnimationFrame(() => { for (const g of svg.querySelectorAll('.runner')) g.setAttribute('transform', g.dataset.to); });
+  $('lapList').innerHTML = runners.length ? runners.map((r, i) => {
+    const laps = Math.floor(r.wxp / LAP), into = r.wxp % LAP;
+    return `<li class="${r.mine ? 'me' : ''}"><span class="pos">${i + 1}</span><span class="dot" style="background:${r.color}"></span>
+      <div><div class="nm">${esc(r.name)}</div><div class="sub">${fmt(r.wxp)} XP this week</div><div class="lapbar" style="--c:${r.color}"><i style="width:${into}%"></i></div></div>
+      <div class="lp"><b>${laps}</b><span>${laps === 1 ? 'lap' : 'laps'}</span></div></li>`;
+  }).join('') : '<li style="display:block;text-align:center" class="muted">No one has worked out yet this week. Be first off the line!</li>';
+}
+
 /* ---------- PROGRESS page ---------- */
 function renderProgress() {
   const xp = totalXp(S), L = levelInfo(xp), r = recent(S), rw = workouts(r), [tn, tc] = tierOf(L.level);
@@ -571,16 +646,9 @@ function renderProgress() {
   $('xpText').textContent = `${fmt(L.into)} / ${fmt(L.need)} XP to level ${L.level + 1}`;
   $('ladder').innerHTML = TIERS.map(([n, c], i) => `<span class="tier${i <= tierIdx(L.level) ? ' on' : ''}" style="--t:${c}" title="Levels ${tierRange(i)}">${n} ${tierRange(i)}</span>`).join('');
   $('sTotal').textContent = fmt(xp);
-  $('sWeek').textContent = fmt(r.reduce((t, x) => t + x.xp, 0));
+  $('sWeek').textContent = fmt(weekXp(S));
   $('sCount').textContent = workouts(S.sessions).length;
-  const per = Math.min(6, rw.length), hs = [190, 180, 166, 150];
-  let p = '';
-  for (let i = 0; i < per; i++) {
-    const h = hs[i % 4], c = PLATES[i % 4], y = 105 - h / 2;
-    p += `<rect x="${158 - i * 24}" y="${y}" width="20" height="${h}" rx="4" fill="${c}"/><rect x="${422 + i * 24}" y="${y}" width="20" height="${h}" rx="4" fill="${c}"/>`;
-  }
-  $('barbell').innerHTML = `<ellipse cx="300" cy="200" rx="240" ry="6" fill="var(--line)"/><rect x="10" y="99" width="580" height="12" rx="6" fill="var(--bar)"/><rect x="182" y="88" width="10" height="34" rx="3" fill="var(--bar)"/><rect x="408" y="88" width="10" height="34" rx="3" fill="var(--bar)"/>` + p;
-  $('plateText').textContent = rw.length ? `${rw.length} workout${rw.length === 1 ? '' : 's'} in the last 7 days. Each one loads a plate.` : 'Empty bar. Each workout in the last 7 days loads a plate.';
+  renderRace();
   const list = [...S.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.loggedAt - a.loggedAt);
   $('histEmpty').hidden = list.length > 0;
   $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${s.bonus ? esc(s.items[0]?.name || 'Challenge bonus') : esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}${i.diff > 1 ? ' ×' + i.diff : ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div>${s.bonus ? '' : '<button class="x" aria-label="Delete workout">✕</button>'}</li>`).join('');
@@ -1003,7 +1071,7 @@ async function push() {
     clearTimeout(timer);
     players = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.owner && p.state);
     $('boardMsg').textContent = players.some(p => p.id !== me) ? 'Ranked by total XP.' : 'Just you so far. Send your friend the link to compete.';
-    renderBoard(); renderChallenges();
+    renderBoard(); renderRace(); renderChallenges();
   }, e => { clearTimeout(timer); console.warn(e); $('boardMsg').textContent = "The leaderboard can't be reached right now."; });
   F.onSnapshot(F.collection(fs, 'exercises'), snap => {
     EX = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(e => typeof e.name === 'string');
