@@ -3,14 +3,14 @@ name: Deploy Firestore rules
 on:
   push:
     branches: [main]
-    paths: ['firestore.rules', 'firebase.json']
+    paths: ['firestore.rules', 'scripts/deploy-rules.mjs', '.github/workflows/deploy-firestore-rules.yml']
   workflow_dispatch:
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check for the Firebase key
         id: creds
@@ -25,16 +25,18 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: steps.creds.outputs.ok == 'true'
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Deploy rules to Firebase
         if: steps.creds.outputs.ok == 'true'
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
-        run: npx -y firebase-tools deploy --only firestore:rules --project incremental-workout --non-interactive
+        run: |
+          npm install --no-save --no-audit --no-fund firebase-admin@13
+          node scripts/deploy-rules.mjs
 
       - name: Remove the key file
         if: always()
