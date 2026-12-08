@@ -617,36 +617,190 @@ function spot(wxp) {
   const f = (wxp % LAP) / LAP;
   return f < .12 ? 'the home straight' : f < .38 ? 'the first bend' : f < .63 ? 'the back straight' : f < .88 ? 'the final bend' : 'the home straight';
 }
+// Line pools. Each takes the names/numbers it needs and returns the options to pick from.
+const CALLS = {
+  join: n => [
+    `And ${n} has entered the stadium! Fresh legs on the track!`,
+    `Here comes ${n}, stepping up to the line. The crowd is on its feet!`,
+    `${n} joins the race! Nobody saw that coming. Least of all ${n}.`,
+    `Hold on, is that ${n}? It IS! Somebody cue the entrance music!`,
+    `${n} has emerged from the tunnel wearing what can only be described as confidence.`,
+    `A wild ${n} appears! It's super effective!`,
+    `${n} vaults the fence and lands in lane one. Officials have decided to allow it.`,
+    `The doors burst open and ${n} sprints in, still holding a sandwich. Respect.`,
+    `${n} is here, and the vibes on the track just went up 40 percent.`,
+    `Breaking news: ${n} has chosen violence. Against their own couch.`,
+    `${n} laces up, cracks their neck, and stares down the track like it owes them money.`,
+    `Ladies and gentlemen, ${n} has left the building... and entered the stadium!`,
+  ],
+  pass: (n, o, at) => [
+    `${n} blows past ${o} on ${at}! What a move!`,
+    `OVERTAKE! ${n} slips by ${o} and doesn't look back!`,
+    `${o} never saw it coming. ${n} takes the spot on ${at}!`,
+    `${n} goes around ${o} like ${o} is a parked car with its hazards on!`,
+    `Did ${n} just pass ${o}? My coffee is on the floor and I'm not even mad.`,
+    `${n} overtakes ${o} on ${at} and blows a kiss to the crowd. Unsportsmanlike? Maybe. Iconic? Definitely.`,
+    `${o} looks over their shoulder and ${n} is already gone. That's cold.`,
+    `${n} just pulled the ol' slingshot around ${o}! They teach that in racing school! Probably!`,
+    `Somebody check on ${o}, because ${n} just left them in a cloud of chalk dust!`,
+    `${n} is past ${o}! The commentary booth is shaking! That might be the snack machine, actually.`,
+    `${n} sneaks by ${o} on ${at} like a cat burglar in running shoes!`,
+    `${o} has been passed by ${n}. ${o}, if you're reading this: hydrate and fight back.`,
+  ],
+  lap1: n => [
+    `${n} completes the first lap! The legs are warm now, folks.`,
+    `Lap one in the books for ${n}! Only infinity more to go!`,
+    `${n} finishes lap one and is now officially "a runner." Update the business cards.`,
+    `First lap down for ${n}! Somewhere, a gym teacher sheds a single proud tear.`,
+    `${n} crosses the line for lap one and does a little skip. We all saw the skip.`,
+  ],
+  lap: (n, k) => [
+    `${n} crosses the line to finish lap ${k}! The crowd goes wild!`,
+    `That's lap ${k} for ${n}. Absolute machine.`,
+    `Ding ding! ${n} rings the bell on lap ${k}!`,
+    `Lap ${k}! ${n} is lapping like a golden retriever at a water bowl!`,
+    `${n} hits lap ${k} and isn't even breathing hard. Suspicious. Someone check for a jetpack.`,
+    `Another one! Lap ${k} for ${n}! DJ Khaled has been notified.`,
+    `${n} completes lap ${k}. The track is starting to file a noise complaint.`,
+    `Lap ${k} for ${n}, and the stadium organist has started playing on their own.`,
+    `${n} on lap ${k}! At this rate they'll need their own zip code on this track.`,
+  ],
+  bigLap: (n, k) => [
+    `LAP ${k}! ${n} has entered legend status. Carve it into the stadium wall!`,
+    `${n} reaches lap ${k}. Scientists are being flown in to study these calves.`,
+    `Lap ${k} for ${n}! At this point the track is running on ${n}, not the other way around.`,
+    `${k} laps! ${n} has been awarded the key to the stadium and a lifetime supply of electrolytes.`,
+  ],
+  burst: (n, d, at) => [
+    `A MASSIVE ${d} XP surge from ${n}! Did they just get bitten by a radioactive personal trainer?!`,
+    `${n} drops ${d} XP in one go! The scoreboard is smoking! Literally! Someone get the extinguisher!`,
+    `${d} XP from ${n}! That's not a workout, that's a declaration of war!`,
+    `${n} just went full turbo on ${at} with ${d} XP. The wind is still catching up.`,
+    `I've been calling races for 30 years and I've never seen ${d} XP come out of a human like that. ${n}, are you okay?`,
+  ],
+  move: (n, d, at) => [
+    `${n} picks up the pace with ${d} more XP, now cruising along ${at}.`,
+    `A burst of ${d} XP from ${n}! Look at that stride on ${at}!`,
+    `${n} digs deep for ${d} XP. You love to see it.`,
+    `${n} chips in ${d} XP and keeps chugging along ${at} like a little engine that definitely could.`,
+    `There goes ${n} on ${at}, ${d} XP richer and visibly smug about it.`,
+    `${d} XP for ${n}! Not flashy, but neither is a tortoise, and look how that story ended.`,
+    `${n} grinds out ${d} XP. Steady. Relentless. Slightly sweaty.`,
+    `${n} adds ${d} XP and waves at the camera. Hi, ${n}'s mom!`,
+    `${n} moves up ${at} with ${d} XP. The crowd chants their name. Mostly correctly.`,
+  ],
+  tiny: (n, d) => [
+    `${n} scoots forward ${d} XP. Every inch counts, baby!`,
+    `A modest ${d} XP from ${n}. Small steps, but they're steps!`,
+    `${n} nudges ahead ${d} XP. That's the spirit of a champion. A sleepy champion, but still.`,
+    `${d} XP from ${n}. It's not much, but it's honest work.`,
+  ],
+  empty: () => [
+    'The stadium is quiet... the starting line awaits its first brave soul.',
+    'Not a single runner on the track yet. The hot dog guy is getting bored.',
+    'Empty lanes as far as the eye can see. Who wants it?',
+    "The track is so empty a tumbleweed just did a lap. It's currently in first place.",
+    'Nobody on the track yet. The mascot is doing stretches out of pure loneliness.',
+    'Silence in the stadium. Somewhere, a dumbbell weeps.',
+    "We've got commentators, we've got a crowd, we've got nachos. We do not have runners. Please send runners.",
+  ],
+  solo: n => [
+    `${n} is out there all alone. Where's the competition?`,
+    `It's a one-person race and ${n} is winning it. Hard to argue with that.`,
+    `${n} has the whole track to themselves. Someone get out there!`,
+    `${n} is in first place AND last place. A true renaissance runner.`,
+    `${n} is racing against their own shadow, and honestly the shadow is struggling.`,
+    `Solo run for ${n}. The other lanes are just decorative at this point.`,
+  ],
+  close: (a, b, g) => [
+    `It's neck and neck! Only ${g} XP between ${a} and ${b}!`,
+    `${b} is right on ${a}'s heels. You could throw a towel over them!`,
+    `Photo finish territory up front: ${a} and ${b}, ${g} XP apart.`,
+    `${a} and ${b} are so close they're basically sharing a pair of shorts!`,
+    `${g} XP! That's it! That's the gap! I need to sit down. I am sitting down. I need to sit down MORE.`,
+    `${b} can smell ${a}'s deodorant from here. It's a close race, folks.`,
+  ],
+  runaway: (a, b, g, laps) => [
+    `${a} is running away with this one, ${g} XP clear of the field.`,
+    `Is anyone going to challenge ${a}? That lead is ${g} XP and growing.`,
+    `${a} is ${laps} lap${laps === 1 ? '' : 's'} up. ${b} needs a miracle. Or a scooter.`,
+    `${a} is so far ahead they've started a podcast about it.`,
+    `At this point ${a} is just jogging for the scenery. ${b}, wake up!`,
+    `${a} leads by ${g} XP. The rest of the field has been reported to the authorities as missing.`,
+  ],
+  lead: (a, b, g) => [
+    `${a} leads with ${b} giving chase, ${g} XP back.`,
+    `${a} holds the front of the pack, but ${b} is lurking.`,
+    `A healthy lead for ${a}. Plenty of race left, though.`,
+    `${a} out front, ${b} in pursuit. This has "dramatic training montage" written all over it.`,
+    `${b} is ${g} XP behind ${a} and has started glaring. Glaring is legal. For now.`,
+  ],
+  last: n => [
+    `${n} brings up the rear, but don't count them out.`,
+    `Keep an eye on ${n}, the comeback kid.`,
+    `${n} is pacing themselves. Or napping. Hard to tell.`,
+    `${n} is in last place but leads the field in vibes.`,
+    `${n} appears to have stopped to pet a dog. We fully support this decision.`,
+    `${n} is running their own race. In a different time zone, apparently.`,
+  ],
+  final: a => [
+    `Final day of the week! ${a} can almost taste the trophy.`,
+    `Last day! ${a} is in front, and the trophy engraver is warming up the chisel.`,
+    `It's the final day! Every rep counts! Even the sloppy ones! ESPECIALLY the sloppy ones!`,
+  ],
+  late: a => [
+    `Two days left, and ${a} has one hand on the trophy.`,
+    `We're in the home stretch of the week, and ${a} is looking dangerous.`,
+  ],
+  early: () => [
+    "It's early in the week. Plenty of time for heroics, and for terrible decisions.",
+    'A brand new week, a fresh track, and the smell of possibility. Also of the hot dogs.',
+  ],
+  zany: () => [
+    'In other news, a seagull has landed in lane 4. Security is aware.',
+    "Someone in section B is doing jumping jacks in the stands. We'd like to recruit them.",
+    "The stadium's sprinklers just came on. Nobody is running any faster. Disappointing.",
+    'Fun fact: this track is 100 percent made of determination and recycled gym socks.',
+    "Reminder: our sponsor, Gatorade's less famous cousin Sweatorade, is now available at all concession stands.",
+    'The blimp overhead says "GO TEAM." We have not confirmed which team.',
+    "My co-host just ate a protein bar wrapper-first. We're going to keep rolling.",
+    'A man in a banana costume has been sprinting along the outside of the track for twenty minutes. He is not registered.',
+    'The jumbotron has frozen on a picture of a very confident pigeon.',
+    'Rumor has it the winner gets a trophy shaped like a kettlebell. Rumor also has it nobody can lift the trophy.',
+    'Somebody left a treadmill on the infield. Nobody knows how it got there. It is running by itself.',
+    'The marching band is playing the theme from Rocky. For the fourth time. They only know the one song.',
+  ],
+};
 function makeCall(prev, rs) {
   const left = 7 - new Date().getDay(), L = r => Math.floor(r.wxp / LAP);
   const events = [];
   if (prev) rs.forEach((r, i) => {
     const p = prev[r.id];
-    if (!p) { events.push({ w: 3, t: oneOf([`And ${r.name} has entered the stadium! Fresh legs on the track!`, `Here comes ${r.name}, stepping up to the line. The crowd is on its feet!`, `${r.name} joins the race! Nobody saw that coming.`]) }); return; }
+    if (!p) { events.push({ w: 3, t: oneOf(CALLS.join(r.name)) }); return; }
     if (r.wxp <= p.wxp) return;
-    const d = Math.round(r.wxp - p.wxp);
+    const d = Math.round(r.wxp - p.wxp), at = spot(r.wxp);
     if (p.rank > i) {
       const passed = rs.slice(i + 1).find(o => prev[o.id] && prev[o.id].rank < p.rank);
-      if (passed) events.push({ w: 5, t: oneOf([`${r.name} blows past ${passed.name} on ${spot(r.wxp)}! What a move!`, `OVERTAKE! ${r.name} slips by ${passed.name} and doesn't look back!`, `${passed.name} never saw it coming. ${r.name} takes the spot on ${spot(r.wxp)}!`]) });
+      if (passed) events.push({ w: 5, t: oneOf(CALLS.pass(r.name, passed.name, at)) });
     }
-    if (L(r) > Math.floor(p.wxp / LAP)) events.push({ w: 4, t: L(r) === 1
-      ? oneOf([`${r.name} completes the first lap! The legs are warm now, folks.`, `Lap one in the books for ${r.name}!`])
-      : oneOf([`${r.name} crosses the line to finish lap ${L(r)}! The crowd goes wild!`, `That's lap ${L(r)} for ${r.name}. Absolute machine.`, `Ding ding! ${r.name} rings the bell on lap ${L(r)}!`]) });
-    events.push({ w: 1, t: oneOf([`${r.name} picks up the pace with ${d} more XP, now cruising along ${spot(r.wxp)}.`, `A burst of ${d} XP from ${r.name}! Look at that stride on ${spot(r.wxp)}!`, `${r.name} digs deep for ${d} XP. You love to see it.`]) });
+    if (L(r) > Math.floor(p.wxp / LAP)) events.push({ w: 4, t: oneOf(L(r) === 1 ? CALLS.lap1(r.name) : L(r) >= 10 && L(r) % 5 === 0 ? CALLS.bigLap(r.name, L(r)) : CALLS.lap(r.name, L(r))) });
+    events.push({ w: d >= 100 ? 2 : 1, t: oneOf(d >= 100 ? CALLS.burst(r.name, d, at) : d < 15 ? CALLS.tiny(r.name, d) : CALLS.move(r.name, d, at)) });
   });
   const status = [];
-  if (!rs.length) status.push(oneOf(['The stadium is quiet... the starting line awaits its first brave soul.', "Not a single runner on the track yet. The hot dog guy is getting bored.", 'Empty lanes as far as the eye can see. Who wants it?']));
-  else if (rs.length === 1) status.push(oneOf([`${rs[0].name} is out there all alone. Where's the competition?`, `It's a one-person race and ${rs[0].name} is winning it. Hard to argue with that.`, `${rs[0].name} has the whole track to themselves. Someone get out there!`]));
+  if (!rs.length) status.push(oneOf(CALLS.empty()));
+  else if (rs.length === 1) status.push(oneOf(CALLS.solo(rs[0].name)));
   else {
-    const [a, b] = rs, gap = Math.round(a.wxp - b.wxp), last = rs[rs.length - 1];
-    if (gap < 25) status.push(oneOf([`It's neck and neck! Only ${gap} XP between ${a.name} and ${b.name}!`, `${b.name} is right on ${a.name}'s heels. You could throw a towel over them!`, `Photo finish territory up front: ${a.name} and ${b.name}, ${gap} XP apart.`]));
-    else if (gap > 150) status.push(oneOf([`${a.name} is running away with this one, ${gap} XP clear of the field.`, `Is anyone going to challenge ${a.name}? That lead is ${gap} XP and growing.`, `${a.name} is ${Math.floor(gap / LAP)} lap${Math.floor(gap / LAP) === 1 ? '' : 's'} up. ${b.name} needs a miracle.`]));
-    else status.push(oneOf([`${a.name} leads with ${b.name} giving chase, ${gap} XP back.`, `${a.name} holds the front of the pack, but ${b.name} is lurking.`, `A healthy lead for ${a.name}. Plenty of race left, though.`]));
-    if (Math.random() < .5) status.push(oneOf([`${last.name} brings up the rear, but don't count them out.`, `Keep an eye on ${last.name}, the comeback kid.`, `${last.name} is pacing themselves. Or napping. Hard to tell.`]));
+    const [a, b] = rs, g = Math.round(a.wxp - b.wxp), last = rs[rs.length - 1];
+    status.push(oneOf(g < 25 ? CALLS.close(a.name, b.name, g) : g > 150 ? CALLS.runaway(a.name, b.name, g, Math.floor(g / LAP)) : CALLS.lead(a.name, b.name, g)));
+    if (Math.random() < .4) status.push(oneOf(CALLS.last(last.name)));
   }
-  if (rs.length && left <= 2) status.push(left === 1 ? `Final day of the week! ${rs[0].name} can almost taste the trophy.` : `Two days left, and ${rs[0].name} has one hand on the trophy.`);
+  if (rs.length && left === 1) status.unshift(oneOf(CALLS.final(rs[0].name)));
+  else if (rs.length && left === 2) status.push(oneOf(CALLS.late(rs[0].name)));
+  else if (left >= 6 && Math.random() < .3) status.push(oneOf(CALLS.early()));
   const top = events.sort((x, y) => y.w - x.w)[0];
-  return top ? [top.t, Math.random() < .5 ? status[0] : ''].filter(Boolean).join(' ') : status.slice(0, 2).join(' ');
+  const parts = top ? [top.t, Math.random() < .45 ? status[0] : ''] : status.slice(0, 2);
+  if (Math.random() < .25) parts.push(oneOf(CALLS.zany()));
+  return parts.filter(Boolean).join(' ');
 }
 let raceReady = false;   // wait until every runner has loaded, or the first load looks like a stampede of new runners
 function showCall(rs) {
