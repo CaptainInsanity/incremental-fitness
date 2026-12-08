@@ -1,0 +1,20 @@
+# Incremental Fitness
+
+A workout-powered leveling game: one static page (`index.html`) served by GitHub Pages at
+https://captaininsanity.github.io/incremental-fitness, with Firebase (Firestore + anonymous auth,
+free Spark plan) for the shared leaderboard, exercises and challenges.
+
+## Rules for changes
+
+- **Keep the Guide tab current.** Whenever a feature is added or changed, update the matching step
+  or FAQ entry on the Guide page (`#page-guide` in `index.html`), or add a new step if it's a new
+  area. Numbers in the guide (XP rates, lap size, bonuses, tiers) must match the code.
+- **No passive gains.** XP only ever comes from logged workouts (and bonuses tied to them).
+- **Firestore rules** live in `firestore.rules`. Pushing a change to that file deploys it
+  automatically through `.github/workflows/deploy-firestore-rules.yml` (firebase-admin, using the
+  `FIREBASE_SERVICE_ACCOUNT` repo secret). Any new collection or field needs a rules change.
+- Players are keyed by a permanent player id in their save (`S.pid` + `S.secret`), not by the
+  Firebase sign-in, so reloads and new devices keep one leaderboard entry.
+- Players without a name are hidden from the leaderboard, race and challenge list.
+- Test locally in headless Chromium with the Firebase SDK stubbed (route
+  `https://www.gstatic.com/firebasejs/**` to small fake app/auth/firestore modules).

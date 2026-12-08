@@ -267,7 +267,7 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
       <div class="field"><label for="chTarget">Amount (<span id="chUnit">reps</span>)</label><input id="chTarget" type="number" min="1" step="any" value="100"></div>
       <div class="field"><label for="chDays">Deadline</label><select id="chDays"><option value="1">Tomorrow</option><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="30">30 days</option></select></div>
       <div class="field wide"><label for="chNote">Trash talk (optional)</label><input id="chNote" maxlength="80" placeholder="Bet you can't…"></div>
-      <div class="wide"><button class="btn go" type="submit">Send challenge</button> <span class="muted" style="font-size:14px">Finishing a challenge earns a bonus of half its amount in XP, times their difficulty.</span></div>
+      <div class="wide"><button class="btn go" type="submit">Send challenge</button> <span class="muted" style="font-size:14px">Finish it in time and every rep they logged for it during the challenge pays 1.5× XP.</span></div>
     </form>
   </div>
   <div class="panel">
@@ -398,8 +398,9 @@ tr.me td{background:light-dark(#fff3f1,#2a1b1a)}
     <p>On the <b>Challenges</b> tab, pick a friend, an exercise, an amount and a deadline ("200 push-ups in a week"), and add some trash talk if you want.</p>
     <ul>
       <li>They <b>accept or decline</b>. A red badge on the tab shows when someone challenges you.</li>
-      <li>Once accepted, a <b>progress bar</b> fills from the workouts they log.</li>
-      <li>Finish in time for <b>bonus XP</b>: half the challenge amount, times your difficulty for that exercise.</li>
+      <li>Once accepted, a <b>progress bar</b> fills from the workouts they log, counting from the day the challenge was sent.</li>
+      <li>Finish in time and the challenge pays out a <b>1.5× XP multiplier</b> on that exercise: everything you logged for it from the day the challenge was sent until the deadline counts 1.5×, extra reps included. The bonus lands as soon as you reach the target.</li>
+      <li>Miss the deadline and there's no multiplier, but the XP from your workouts still counts like normal.</li>
     </ul>
     <a class="ggo" href="#challenges">Go to Challenges →</a>
   </div></div>
@@ -1027,6 +1028,9 @@ function renderBoard() {
 const others = () => players.filter(p => p.id !== me && String(p.name || '').trim());
 const nameOf = id => id === me ? (S.name || 'You') : (players.find(p => p.id === id)?.name || 'Unnamed player');
 const stateOf = id => id === me ? S : clean(players.find(p => p.id === id)?.state);
+const CH_MULT = 1.5;
+const chItems = ch => stateOf(ch.to).sessions.filter(x => !x.bonus && x.date >= ch.startDate && x.date <= ch.deadline).flatMap(x => x.items.filter(i => i.exId === ch.exId));
+const chBonus = ch => Math.round(chItems(ch).reduce((t, i) => t + (+i.xp || 0), 0) * (CH_MULT - 1));
 const chProgress = ch => stateOf(ch.to).sessions.filter(x => !x.bonus && x.date >= ch.startDate && x.date <= ch.deadline)
   .reduce((t, x) => t + x.items.filter(i => i.exId === ch.exId).reduce((a, i) => a + (+i.amount || 0), 0), 0);
 function chStatus(ch) {
@@ -1044,11 +1048,11 @@ function chCard(ch, mine) {
   if (mine && st === 'pending') acts = `<button class="btn go" data-act="accept">Accept</button><button class="btn" data-act="decline">Decline</button>`;
   else if (!mine && (st === 'pending' || st === 'active')) acts = `<button class="btn" data-act="cancel">Cancel challenge</button>`;
   else if (st !== 'pending' && st !== 'active') acts = `<button class="btn" data-act="remove">Remove</button>`;
-  const bonus = Math.round(ch.target * diffOf(stateOf(ch.to), ch.exId) * 0.5);
+  const bonus = chBonus(ch);
   return `<div class="card" data-id="${esc(ch.id)}"><div class="hd"><span class="muted">${who}</span><span class="st ${st}">${ST_LABEL[st]}</span></div>
     <div class="what">${esc(amt(ch.target))} ${u} of ${esc(ch.exName)}${infoBtn(ch.exId)}&nbsp;<span class="muted">by ${esc(prettyDate(ch.deadline))}</span></div>
     ${ch.note ? `<q>${esc(ch.note)}</q>` : ''}
-    ${st === 'pending' || st === 'declined' || st === 'expired' ? '' : `<div class="pbar"><span style="width:${pct.toFixed(1)}%"></span></div><div class="muted" style="font-size:13px">${esc(amt(prog))} / ${esc(amt(ch.target))} ${u} · bonus ${fmt(bonus)} XP</div>`}
+    ${st === 'pending' || st === 'declined' || st === 'expired' ? '' : `<div class="pbar"><span style="width:${pct.toFixed(1)}%"></span></div><div class="muted" style="font-size:13px">${esc(amt(prog))} / ${esc(amt(ch.target))} ${u} · ${st === 'completed' ? `paid 1.5× (+${fmt(bonus)} XP)` : st === 'missed' ? 'no 1.5× bonus' : `1.5× pays +${fmt(bonus)} XP so far`}</div>`}
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function renderChallenges() {
@@ -1099,11 +1103,11 @@ async function checkChallenges() {
   claiming = true;
   const before = levelInfo(totalXp(S)).level;
   for (const c of due) {
-    const bonus = Math.round(c.target * diffOf(S, c.exId) * 0.5);
+    const bonus = chBonus(c);
     S.claimed.push(c.id);
-    S.sessions.push({ id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: todayStr(), bonus: true, items: [{ name: `Challenge complete: ${amt(c.target)} ${UNITS[c.unit] || ''} of ${c.exName}`, unit: '', amount: 0, xp: bonus }], xp: bonus, loggedAt: Date.now() });
+    S.sessions.push({ id: 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date: todayStr(), bonus: true, items: [{ name: `Challenge complete: 1.5× XP on ${c.exName} (${amt(chProgress(c))} ${UNITS[c.unit] || ''})`, unit: '', amount: 0, xp: bonus }], xp: bonus, loggedAt: Date.now() });
     try { await F.updateDoc(F.doc(fs, 'challenges', c.id), { status: 'completed', updatedAt: Date.now() }); } catch (err) { console.warn(err); }
-    toast(`Challenge complete! +${fmt(bonus)} bonus XP`);
+    toast(`Challenge complete! 1.5× XP: +${fmt(bonus)} bonus`);
   }
   changed(); afterXp(before); claiming = false;
 }
