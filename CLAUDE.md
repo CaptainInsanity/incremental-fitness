@@ -17,7 +17,9 @@ free Spark plan) for the shared leaderboard, exercises and challenges.
   leaderboard table: rank, player with league badge + title underneath, stat columns),
   Challenges, Integrations, Setup, Guide.
 - XP sources: logged workouts, friend-challenge 1.5x bonus, daily challenge streak multiplier
-  (1.1x + 0.1x per consecutive day, same-day logging only).
+  (1.1x + 0.1x per consecutive day, same-day logging only; each paid reroll takes 0.1x off that
+  day's multiplier, floor 1.0x; exercises in `S.daily.skip` are never picked and skipping today's
+  exercise rerolls for free).
 
 ## Rules for changes
 
