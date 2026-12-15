@@ -16,6 +16,8 @@ free Spark plan) for the shared leaderboard, exercises and challenges.
 - Pages: Log workout (with workout history), Race, Season, Lifetime (each with its own
   leaderboard table: rank, player with league badge + title underneath, stat columns),
   Challenges, Integrations, Setup, Guide.
+- Units (`UNIT_XP`): reps, minutes and seconds are 1 XP each, steps 0.01 XP (100 steps = 1 XP), times
+  the player's 1-10 difficulty. `firestore.rules` lists the allowed units.
 - XP sources: logged workouts, friend-challenge 1.5x bonus, daily challenge streak multiplier
   (1.1x + 0.1x per consecutive day, same-day logging only; each paid reroll takes 0.1x off that
   day's multiplier, floor 1.0x; exercises in `S.daily.skip` are never picked and skipping today's

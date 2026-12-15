@@ -168,7 +168,7 @@ h3{margin:18px 0 8px;font-size:16px}
         <button class="btn go" id="finishBtn">Finish workout</button>
       </div>
       <div class="saved" id="justSaved" hidden><span id="justSavedText">Workout saved.</span><button class="btn" id="shareLast" type="button">Share this workout</button></div>
-      <p class="note">Every rep or minute is 1 XP, times your difficulty for that exercise.</p>
+      <p class="note">Every rep, minute or second is 1 XP, and every 100 steps is 1 XP, times your difficulty for that exercise.</p>
     </div>
   </div>
   <div class="panel">
@@ -451,7 +451,7 @@ tr.live td{font-style:italic}
     <h2>Set up exercises</h2>
     <p>The game starts with a blank list. On the <b>Setup</b> tab, add the exercises your group actually does, like "Push-ups", "Neighborhood walk" or "Plank".</p>
     <ul>
-      <li><b>Measured in reps or minutes.</b> 1 rep = 1 XP, and 1 minute = 1 XP.</li>
+      <li><b>Measured in reps, minutes, seconds or steps.</b> 1 rep, 1 minute or 1 second = 1 XP, and 100 steps = 1 XP. Pick seconds for short holds like a plank, and steps for walks you track on your phone or watch.</li>
       <li><b>Add a description or a link</b> (to a video or a how-to guide) if you like. It shows up behind the little <b>i</b> next to the exercise everywhere in the game.</li>
       <li><b>The list is shared.</b> Everyone uses the same exercises, so anyone can add one and everyone can use it.</li>
     </ul>
@@ -460,7 +460,7 @@ tr.live td{font-style:italic}
 
   <div class="panel gstep" id="g-diff"><div class="gnum">3</div><div>
     <h2>Set your difficulty</h2>
-    <p>Not every exercise is equally hard for everyone. Each exercise has a <b>difficulty slider from 1 to 10</b> that belongs to you alone, and it multiplies your XP. If push-ups are brutal for you, set them to 5 and every push-up earns 5 XP.</p>
+    <p>Not every exercise is equally hard for everyone. Each exercise has a <b>difficulty slider from 1 to 10</b> that belongs to you alone, and it multiplies your XP. If push-ups are brutal for you, set them to 5 and every push-up earns 5 XP. It works the same for every unit: at difficulty 2, 100 steps earn 2 XP.</p>
     <div class="tip">Be honest! The race is only fun if the numbers mean something. You can change difficulty on the Setup tab or right while logging, and it only affects workouts you log after the change.</div>
   </div></div>
 
@@ -598,7 +598,7 @@ tr.live td{font-style:italic}
     <h2 id="exTitle">Add an exercise</h2>
     <form id="exForm" class="exform">
       <div class="field"><label for="exName">Exercise</label><input id="exName" maxlength="40" placeholder="Neighborhood walk, Push-ups…" required></div>
-      <div class="field"><label for="exUnit">Measured in</label><select id="exUnit"><option value="reps">Reps (1 rep = 1 XP)</option><option value="minutes">Minutes (1 min = 1 XP)</option></select></div>
+      <div class="field"><label for="exUnit">Measured in</label><select id="exUnit"><option value="reps">Reps (1 rep = 1 XP)</option><option value="minutes">Minutes (1 min = 1 XP)</option><option value="seconds">Seconds (1 sec = 1 XP)</option><option value="steps">Steps (100 steps = 1 XP)</option></select></div>
       <div class="field wide"><label for="exDesc">Description (optional)</label><textarea id="exDesc" maxlength="300" placeholder="How to do it, what counts as a rep…"></textarea></div>
       <div class="field wide"><label for="exLink">Link to a video or guide (optional)</label><input id="exLink" type="url" maxlength="300" placeholder="https://…"></div>
     </form>
@@ -683,7 +683,13 @@ tr.live td{font-style:italic}
 <script type="module">
 {
 const LS = 'incrementalFitness.v3', LS_EX = 'incrementalFitness.exercises', LS_SEEN = 'incrementalFitness.seenChallenges';
-const UNITS = { reps: 'reps', minutes: 'min', miles: 'mi' };
+const UNITS = { reps: 'reps', minutes: 'min', seconds: 'sec', steps: 'steps', miles: 'mi' };
+// XP for one unit (before difficulty): 1 rep, 1 minute or 1 second = 1 XP; 100 steps = 1 XP.
+const UNIT_XP = { reps: 1, minutes: 1, seconds: 1, steps: 0.01 };
+const UNIT_RATE = { reps: '1 rep', minutes: '1 minute', seconds: '1 second', steps: '100 steps' };
+const UNIT_FULL = { reps: 'reps', minutes: 'minutes', seconds: 'seconds', steps: 'steps' };
+const UNIT_DEFAULT = { reps: 10, minutes: 30, seconds: 60, steps: 5000 };
+const rateText = (u, d) => `${UNIT_RATE[u] || '1 rep'} = ${d} XP for you`;
 const $ = id => document.getElementById(id);
 
 /* ---------- levels: each level needs 5% more XP than the one before ---------- */
@@ -733,7 +739,7 @@ const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return 
 function daysAgo(ds) { const [y, m, d] = ds.split('-').map(Number); const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((t - new Date(y, m - 1, d)) / 864e5); }
 const prettyDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const diffOf = (s, id) => Math.min(10, Math.max(1, Math.round(+(s.difficulty || {})[id]) || 1));
-const xpOf = (amount, diff) => Math.max(0, Math.round((+amount || 0) * diff));
+const xpOf = (amount, diff, unit) => Math.max(0, Math.round((+amount || 0) * (UNIT_XP[unit] ?? 1) * diff));
 const totalXp = s => s.sessions.reduce((t, x) => t + (+x.xp || 0), 0);
 const recent = s => s.sessions.filter(x => { const a = daysAgo(x.date); return a >= 0 && a < 7; });
 const workouts = list => list.filter(x => !x.bonus);
@@ -837,13 +843,13 @@ function openOpts(on) { $('opts').hidden = !on; $('search').setAttribute('aria-e
 function pick(e) {
   picked = e; $('search').value = e.name; openOpts(false);
   $('amtName').innerHTML = esc(e.name) + infoBtn(e.id); $('amtUnit').textContent = UNITS[e.unit] || '';
-  $('amtVal').value = e.unit === 'minutes' ? 30 : 10;
+  $('amtVal').value = UNIT_DEFAULT[e.unit] || 10;
   $('amtDiff').value = diffOf(S, e.id);
   $('amount').classList.add('on'); updAmt(); $('amtVal').focus(); $('amtVal').select();
 }
 function updAmt() {
   if (!picked) return; const d = +$('amtDiff').value;
-  $('amtDiffV').textContent = '×' + d; $('amtXp').textContent = '+' + fmt(xpOf($('amtVal').value, d)) + ' XP';
+  $('amtDiffV').textContent = '×' + d; $('amtXp').textContent = '+' + fmt(xpOf($('amtVal').value, d, picked.unit)) + ' XP';
 }
 $('search').addEventListener('focus', () => openOpts(true));
 $('search').addEventListener('input', () => { active = 0; picked = null; $('amount').classList.remove('on'); openOpts(true); });
@@ -868,17 +874,17 @@ $('amtAdd').onclick = () => {
 };
 function renderDraft() {
   if (typeof justSaved !== 'undefined') renderJustSaved();
-  $('draft').innerHTML = S.draft.map(d => { const df = diffOf(S, d.exId); return `<li data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}${infoBtn(d.exId)}</span><span><input type="number" min="0" step="any" value="${esc(amt(d.amount))}" aria-label="Amount"> <span class="u">${UNITS[d.unit] || ''} ×${df}</span></span><span class="xp">+${fmt(xpOf(d.amount, df))}</span><button class="x" aria-label="Remove">✕</button></li>`; }).join('');
+  $('draft').innerHTML = S.draft.map(d => { const df = diffOf(S, d.exId); return `<li data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}${infoBtn(d.exId)}</span><span><input type="number" min="0" step="any" value="${esc(amt(d.amount))}" aria-label="Amount"> <span class="u">${UNITS[d.unit] || ''} ×${df}</span></span><span class="xp">+${fmt(xpOf(d.amount, df, d.unit))}</span><button class="x" aria-label="Remove">✕</button></li>`; }).join('');
   $('draftEmpty').hidden = S.draft.length > 0;
   updDraftTotal();
 }
 function updDraftTotal() {
-  $('draftXp').textContent = fmt(S.draft.reduce((s, d) => s + xpOf(d.amount, diffOf(S, d.exId)), 0)) + ' XP';
+  $('draftXp').textContent = fmt(S.draft.reduce((s, d) => s + xpOf(d.amount, diffOf(S, d.exId), d.unit), 0)) + ' XP';
   $('finishBtn').disabled = !S.draft.length;
 }
 $('draft').addEventListener('input', e => {
   const li = e.target.closest('li'); const d = S.draft.find(x => x.id === li.dataset.id); if (!d) return;
-  d.amount = parseFloat(e.target.value) || 0; li.querySelector('.xp').textContent = '+' + fmt(xpOf(d.amount, diffOf(S, d.exId)));
+  d.amount = parseFloat(e.target.value) || 0; li.querySelector('.xp').textContent = '+' + fmt(xpOf(d.amount, diffOf(S, d.exId), d.unit));
   updDraftTotal(); saveLocal();
 });
 $('draft').addEventListener('click', e => {
@@ -886,7 +892,7 @@ $('draft').addEventListener('click', e => {
   const id = e.target.closest('li').dataset.id; S.draft = S.draft.filter(x => x.id !== id); saveLocal(); renderDraft();
 });
 $('finishBtn').onclick = () => {
-  const items = S.draft.filter(d => d.amount > 0).map(d => { const df = diffOf(S, d.exId); return { exId: d.exId, name: d.name, unit: d.unit, amount: d.amount, diff: df, xp: xpOf(d.amount, df) }; });
+  const items = S.draft.filter(d => d.amount > 0).map(d => { const df = diffOf(S, d.exId); return { exId: d.exId, name: d.name, unit: d.unit, amount: d.amount, diff: df, xp: xpOf(d.amount, df, d.unit) }; });
   if (!items.length) { toast('Add at least one exercise with an amount.'); return; }
   const date = $('wdate').value || todayStr();
   if (daysAgo(date) < 0) { toast("You can't log a workout in the future."); return; }
@@ -910,7 +916,7 @@ function renderJustSaved() {
   if (w) $('justSavedText').textContent = `Workout saved: +${fmt(w.xp)} XP.`;
 }
 $('shareLast').onclick = () => { const w = S.sessions.find(x => x.id === justSaved); if (w) shareWorkout(w); };
-const unitWord = (u, n) => u === 'minutes' ? 'min' : u === 'reps' ? (n === 1 ? 'rep' : 'reps') : (UNITS[u] || '');
+const unitWord = (u, n) => u === 'reps' ? (n === 1 ? 'rep' : 'reps') : u === 'steps' ? (n === 1 ? 'step' : 'steps') : (UNITS[u] || '');
 function workoutText(w) {
   const day = parseD(w.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
   const lines = [`**${S.name || 'Someone'}** finished a workout on ${day}${w.source === 'fitcraft' ? ' (from FitCraft)' : ''}`];
@@ -1396,7 +1402,7 @@ function renderChallenges() {
   $('chTo').innerHTML = opp.length ? opp.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('') : '<option value="">No other players yet</option>';
   $('chEx').innerHTML = EX.length ? sortedEx().map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('') : '<option value="">No exercises yet</option>';
   if (prevTo) $('chTo').value = prevTo; if (prevEx) $('chEx').value = prevEx;
-  $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps';
+  $('chUnit').textContent = UNIT_FULL[exById($('chEx').value)?.unit] || 'reps';
   $('chOffline').hidden = !!fs; $('chForm').hidden = !fs;
   const vis = CH.filter(c => known(c.from) && known(c.to));
   const done = c => ['completed', 'missed', 'declined', 'expired'].includes(chStatus(c));
@@ -1410,7 +1416,7 @@ function renderChallenges() {
   const pend = CH.filter(c => c.to === me && chStatus(c) === 'pending').length;
   $('chBadge').hidden = !pend; $('chBadge').textContent = pend;
 }
-$('chEx').addEventListener('change', () => { $('chUnit').textContent = exById($('chEx').value)?.unit === 'minutes' ? 'minutes' : 'reps'; });
+$('chEx').addEventListener('change', () => { $('chUnit').textContent = UNIT_FULL[exById($('chEx').value)?.unit] || 'reps'; });
 $('chForm').onsubmit = async e => {
   e.preventDefault();
   const to = $('chTo').value, ex = exById($('chEx').value), target = parseFloat($('chTarget').value);
@@ -1521,7 +1527,7 @@ function fcTotals(parsed) {
   return { total, chars: Object.keys(byChar).filter(n => Object.keys(byChar[n]).some(ex => !FC_IGNORE[ex] && byChar[n][ex] > 0)).length, account: !!acc, custom };
 }
 const fcLabel = (k, custom) => FC_NAMES[k] || custom[k] || k;
-const fcAmount = (k, n) => FC_TIMED[k] ? Math.round(n / 60 * 100) / 100 : n;   // seconds become minutes
+const fcAmount = (k, n, unit) => FC_TIMED[k] && unit === 'minutes' ? Math.round(n / 60 * 100) / 100 : n;   // FitCraft counts plank/wall sit in seconds
 function fcGuess(k, custom) {
   const st = fcState(); if (st.map[k] && (st.map[k] === 'skip' || exById(st.map[k]))) return st.map[k];
   const want = [norm(k), norm(fcLabel(k, custom))];
@@ -1544,10 +1550,10 @@ function renderFitCraft(el) {
       const first = !st.last;
       body += `<div class="fcprev" style="margin-top:16px"><h3>${first ? `Found ${p.chars} character${p.chars === 1 ? '' : 's'} with FitCraft exercises` : 'New since your last import'}</h3><div class="tscroll"><table><thead><tr><th>FitCraft</th><th class="n">Amount</th><th>Counts as</th><th class="n">XP</th></tr></thead><tbody>` +
         rows.map(k => {
-          const raw = p.total[k] - (st.last?.[k] || 0), a = fcAmount(k, raw), g = p.map[k];
+          const raw = p.total[k] - (st.last?.[k] || 0), g = p.map[k], tu = exById(g)?.unit || (FC_TIMED[k] ? 'seconds' : 'reps'), a = fcAmount(k, raw, tu);
           const opts = sortedEx().map(e => `<option value="${esc(e.id)}"${g === e.id ? ' selected' : ''}>${esc(e.name)}</option>`).join('');
-          const ex = exById(g), xp = ex ? xpOf(a, diffOf(S, ex.id)) : g === 'new' ? xpOf(a, 1) : 0;
-          return `<tr data-k="${esc(k)}"><td>${esc(fcLabel(k, p.custom))}</td><td class="n">${FC_TIMED[k] ? `${esc(amt(a))} min <span class="muted">(${fmt(raw)} s)</span>` : fmt(raw)}</td>
+          const ex = exById(g), xp = ex ? xpOf(a, diffOf(S, ex.id), ex.unit) : g === 'new' ? xpOf(a, 1, tu) : 0;
+          return `<tr data-k="${esc(k)}"><td>${esc(fcLabel(k, p.custom))}</td><td class="n">${FC_TIMED[k] ? (tu === 'minutes' ? `${esc(amt(a))} min <span class="muted">(${fmt(raw)} s)</span>` : `${fmt(raw)} sec`) : fmt(raw)}</td>
             <td><select data-fcmap>${opts}<option value="new"${g === 'new' ? ' selected' : ''}>+ Create "${esc(fcLabel(k, p.custom))}"</option><option value="skip"${g === 'skip' ? ' selected' : ''}>Don't count</option></select></td><td class="n xp">${g === 'skip' ? '0' : '+' + fmt(xp)}</td></tr>`;
         }).join('') + `</tbody></table></div>
         <div class="fcacts">${first
@@ -1574,12 +1580,12 @@ async function fcApply(countIt) {
     try {
       for (const k of keys) {
         let id = p.map[k]; if (id === 'skip') continue;
-        if (id === 'new') { id = await createExercise(fcLabel(k, p.custom), FC_TIMED[k] ? 'minutes' : 'reps'); p.map[k] = id; }
+        if (id === 'new') { id = await createExercise(fcLabel(k, p.custom), FC_TIMED[k] ? 'seconds' : 'reps'); p.map[k] = id; }
         const ex = exById(id); if (!ex) continue;
-        const a = fcAmount(k, p.total[k] - (st.last?.[k] || 0)), df = diffOf(S, ex.id);
+        const a = fcAmount(k, p.total[k] - (st.last?.[k] || 0), ex.unit), df = diffOf(S, ex.id);
         const same = items.find(x => x.exId === ex.id);
-        if (same) { same.amount = Math.round((same.amount + a) * 100) / 100; same.xp = xpOf(same.amount, df); }
-        else items.push({ exId: ex.id, name: ex.name, unit: ex.unit, amount: a, diff: df, xp: xpOf(a, df) });
+        if (same) { same.amount = Math.round((same.amount + a) * 100) / 100; same.xp = xpOf(same.amount, df, ex.unit); }
+        else items.push({ exId: ex.id, name: ex.name, unit: ex.unit, amount: a, diff: df, xp: xpOf(a, df, ex.unit) });
       }
     } catch (e) { console.warn(e); toast("Couldn't create the new exercises. Try again in a moment."); return; }
   }
@@ -1642,9 +1648,11 @@ function pickDaily(date, salt, avoid) {
   const r = rng(hashStr((S.pid || S.name || 'player') + date + (salt ? ':' + salt : ''))), ex = list[Math.floor(r() * list.length)];
   const past = S.sessions.filter(x => !x.bonus).flatMap(x => x.items.filter(i => i.exId === ex.id).map(i => +i.amount || 0)).filter(a => a > 0);
   const avg = past.length ? past.reduce((t, a) => t + a, 0) / past.length : 0;
-  const target = ex.unit === 'minutes'
-    ? (avg ? Math.min(90, round5(avg * (0.9 + r() * 0.4))) : 10 + 5 * Math.floor(r() * 5))
-    : (avg ? Math.min(200, Math.max(10, round5(avg * (0.9 + r() * 0.4)))) : 20 + 5 * Math.floor(r() * 7));
+  const vary = () => avg * (0.9 + r() * 0.4), round500 = n => Math.max(500, Math.round(n / 500) * 500);
+  const target = ex.unit === 'minutes' ? (avg ? Math.min(90, round5(vary())) : 10 + 5 * Math.floor(r() * 5))
+    : ex.unit === 'seconds' ? (avg ? Math.min(600, Math.max(15, round5(vary()))) : 30 + 15 * Math.floor(r() * 5))
+    : ex.unit === 'steps' ? (avg ? Math.min(30000, Math.max(1000, round500(vary()))) : 3000 + 500 * Math.floor(r() * 11))
+    : (avg ? Math.min(200, Math.max(10, round5(vary()))) : 20 + 5 * Math.floor(r() * 7));
   return { exId: ex.id, exName: ex.name, unit: ex.unit, target };
 }
 function dailyFor(date) {
@@ -1757,7 +1765,7 @@ function renderSetup() {
   const list = sortedEx();
   $('exEmpty').hidden = list.length > 0;
   const skip = new Set(S.daily?.skip || []);
-  $('exList').innerHTML = list.map(e => { const d = diffOf(S, e.id), off = skip.has(e.id); return `<li data-id="${esc(e.id)}"><div><div class="nm">${esc(e.name)}${infoBtn(e.id)}</div><div class="meta">${e.unit === 'minutes' ? '1 minute' : '1 rep'} = ${d} XP for you${off ? ' · not in your daily challenges' : ''}</div></div>
+  $('exList').innerHTML = list.map(e => { const d = diffOf(S, e.id), off = skip.has(e.id); return `<li data-id="${esc(e.id)}"><div><div class="nm">${esc(e.name)}${infoBtn(e.id)}</div><div class="meta">${rateText(e.unit, d)}${off ? ' · not in your daily challenges' : ''}</div></div>
     <div class="right"><label class="dchk"><input type="checkbox" data-pool${off ? '' : ' checked'}> Daily challenges</label><label class="diff">Your difficulty <input type="range" min="1" max="10" step="1" value="${d}" data-diff aria-label="Your difficulty for ${esc(e.name)}"><b>×${d}</b></label><button class="link" data-act="edit">Edit</button><button class="x" data-act="del" aria-label="Delete exercise">✕</button></div></li>`; }).join('');
 }
 $('exList').addEventListener('change', e => {
@@ -1768,14 +1776,14 @@ $('exList').addEventListener('input', e => {
   if (!e.target.matches('[data-diff]')) return;
   const li = e.target.closest('li'), v = +e.target.value, ex = exById(li.dataset.id);
   setDiff(li.dataset.id, v); e.target.nextElementSibling.textContent = '×' + v;
-  li.querySelector('.meta').textContent = `${ex?.unit === 'minutes' ? '1 minute' : '1 rep'} = ${v} XP for you`;
+  li.querySelector('.meta').textContent = rateText(ex?.unit, v) + ((S.daily?.skip || []).includes(li.dataset.id) ? ' · not in your daily challenges' : '');
   renderDraft();
 });
 $('exList').addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const ex = exById(b.closest('li').dataset.id); if (!ex) return;
   if (b.dataset.act === 'edit') {
-    editing = ex.id; $('exName').value = ex.name; $('exUnit').value = ex.unit === 'minutes' ? 'minutes' : 'reps'; $('exDesc').value = ex.desc || ''; $('exLink').value = ex.link || '';
+    editing = ex.id; $('exName').value = ex.name; $('exUnit').value = UNIT_XP[ex.unit] ? ex.unit : 'reps'; $('exDesc').value = ex.desc || ''; $('exLink').value = ex.link || '';
     $('exTitle').textContent = 'Edit exercise'; $('exSave').textContent = 'Save changes'; $('exCancel').hidden = false;
     $('exName').focus(); window.scrollTo({ top: 0, behavior: 'smooth' });
   } else if (await ask(`Delete "${ex.name}" for everyone? Workouts already logged keep their XP.`, 'Delete')) {
