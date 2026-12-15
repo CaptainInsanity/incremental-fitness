@@ -113,6 +113,9 @@ h3{margin:18px 0 8px;font-size:16px}
 .finish .tot{font-size:15px;color:var(--muted)}
 .finish .tot b{font-family:"Barlow Condensed",sans-serif;font-size:32px;color:var(--ink);margin-left:6px}
 .dateRow .field{width:180px;margin-bottom:14px}
+.saved[hidden]{display:none}
+.saved{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border-radius:10px;background:light-dark(#e3f4ea,#16301f);font-weight:600}
+.hist .acts{display:flex;align-items:center;flex:none}
 </style>
 <section class="page" id="page-log">
 <style>
@@ -164,6 +167,7 @@ h3{margin:18px 0 8px;font-size:16px}
         <span class="tot">This workout <b id="draftXp">0 XP</b></span>
         <button class="btn go" id="finishBtn">Finish workout</button>
       </div>
+      <div class="saved" id="justSaved" hidden><span id="justSavedText">Workout saved.</span><button class="btn" id="shareLast" type="button">Share this workout</button></div>
       <p class="note">Every rep or minute is 1 XP, times your difficulty for that exercise.</p>
     </div>
   </div>
@@ -468,6 +472,7 @@ tr.live td{font-style:italic}
       <li><b>Enter the amount</b> (reps or minutes), check the XP preview, and click <b>Add to workout</b>.</li>
       <li><b>Repeat</b> for everything in your session. You can still change amounts or remove items in the list.</li>
       <li>Click <b>Finish workout</b> to bank the XP.</li>
+      <li>Want to show it off? Click <b>Share this workout</b> right after finishing, or <b>Share</b> next to any workout in <b>Your workouts</b>. It copies a readable summary (exercises, amounts, XP, bonuses and your levels) that you can paste into Discord or any chat. On a phone it opens your share menu instead.</li>
     </ul>
     <p>Forgot to log yesterday? Change the date before you finish. A half-built workout is kept if you close the page.</p>
     <a class="ggo" href="#log">Go to Log workout →</a>
@@ -862,6 +867,7 @@ $('amtAdd').onclick = () => {
   picked = null; $('search').value = ''; $('amount').classList.remove('on'); saveLocal(); renderDraft(); $('search').focus();
 };
 function renderDraft() {
+  if (typeof justSaved !== 'undefined') renderJustSaved();
   $('draft').innerHTML = S.draft.map(d => { const df = diffOf(S, d.exId); return `<li data-id="${esc(d.id)}"><span class="nm">${esc(d.name)}${infoBtn(d.exId)}</span><span><input type="number" min="0" step="any" value="${esc(amt(d.amount))}" aria-label="Amount"> <span class="u">${UNITS[d.unit] || ''} ×${df}</span></span><span class="xp">+${fmt(xpOf(d.amount, df))}</span><button class="x" aria-label="Remove">✕</button></li>`; }).join('');
   $('draftEmpty').hidden = S.draft.length > 0;
   updDraftTotal();
@@ -885,12 +891,48 @@ $('finishBtn').onclick = () => {
   const date = $('wdate').value || todayStr();
   if (daysAgo(date) < 0) { toast("You can't log a workout in the future."); return; }
   const before = lvlSnap(), xp = items.reduce((t, i) => t + i.xp, 0);
-  S.sessions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), date, items, xp, loggedAt: Date.now() });
+  const sid = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  S.sessions.push({ id: sid, date, items, xp, loggedAt: Date.now() });
   S.draft = []; changed();
+  justSaved = sid; renderJustSaved();
   const dm = lastDailyMsg;
   if (!afterXp(before)) toast(dm || `Workout saved! +${fmt(xp)} XP`); else if (dm) setTimeout(() => toast(dm), 400);
   checkChallenges();
 };
+
+/* ---------- sharing a workout ----------
+   A readable summary (Discord-friendly: **bold** and bullets) copied to the clipboard. On phones the
+   system share sheet opens instead, so it can go straight into a chat app. */
+let justSaved = null;
+function renderJustSaved() {
+  const w = justSaved && S.sessions.find(x => x.id === justSaved);
+  $('justSaved').hidden = !w || S.draft.length > 0;
+  if (w) $('justSavedText').textContent = `Workout saved: +${fmt(w.xp)} XP.`;
+}
+$('shareLast').onclick = () => { const w = S.sessions.find(x => x.id === justSaved); if (w) shareWorkout(w); };
+const unitWord = (u, n) => u === 'minutes' ? 'min' : u === 'reps' ? (n === 1 ? 'rep' : 'reps') : (UNITS[u] || '');
+function workoutText(w) {
+  const day = parseD(w.date).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const lines = [`**${S.name || 'Someone'}** finished a workout on ${day}${w.source === 'fitcraft' ? ' (from FitCraft)' : ''}`];
+  for (const i of w.items) lines.push(`• ${i.name}: ${amt(i.amount)} ${unitWord(i.unit, i.amount)}${i.diff > 1 ? ` at difficulty ×${i.diff}` : ''} = ${fmt(i.xp)} XP`);
+  lines.push(`**Total: ${fmt(w.xp)} XP**`);
+  for (const b of S.sessions.filter(x => x.bonus && x.date === w.date)) lines.push(`+ ${b.items[0]?.name || 'Bonus'}: +${fmt(b.xp)} XP`);
+  const L = levelInfo(seasonXp(S)).level, P = prestigeInfo(totalXp(S)).level, st = streakOf(S), wk = weekXp(S);
+  lines.push(`Season ${curSeason()} level ${L} (${tierOf(L)[0]}, ${titleOf(L)}) · Prestige ${roman(P)} · ${Math.floor(wk / LAP)} lap${Math.floor(wk / LAP) === 1 ? '' : 's'} this week${st ? ` · ${st} day streak` : ''}`);
+  lines.push(location.origin + location.pathname);
+  return lines.join('\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); return ok; }
+}
+async function shareWorkout(w) {
+  const text = workoutText(w);
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  toast(await copyText(text) ? 'Workout copied! Paste it into Discord or any chat.' : "Couldn't copy. Your browser blocked the clipboard.");
+}
 
 /* ---------- weekly race (weeks start on Sunday) ---------- */
 const LAP = 100;
@@ -1308,9 +1350,10 @@ function renderProgress() {
   renderRace(); renderRaceBoard(rec); renderRecords(rec); renderSeason(rec); renderLife(rec);
   const list = [...S.sessions].sort((a, b) => b.date.localeCompare(a.date) || b.loggedAt - a.loggedAt);
   $('histEmpty').hidden = list.length > 0;
-  $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${s.bonus ? esc(s.items[0]?.name || 'Challenge bonus') : esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}${i.diff > 1 ? ' ×' + i.diff : ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div>${s.bonus ? '' : '<button class="x" aria-label="Delete workout">✕</button>'}</li>`).join('');
+  $('hist').innerHTML = list.map(s => `<li data-id="${esc(s.id)}"><div><div>${s.bonus ? esc(s.items[0]?.name || 'Challenge bonus') : esc(s.items.map(i => `${i.name} ${amt(i.amount)} ${UNITS[i.unit] || ''}${i.diff > 1 ? ' ×' + i.diff : ''}`).join(' · '))}</div><div class="meta">${esc(s.date)} · +${fmt(s.xp)} XP</div></div>${s.bonus ? '' : '<div class="acts"><button class="link" data-share type="button">Share</button><button class="x" aria-label="Delete workout">✕</button></div>'}</li>`).join('');
 }
 $('hist').addEventListener('click', async e => {
+  if (e.target.closest('[data-share]')) { const w = S.sessions.find(x => x.id === e.target.closest('li').dataset.id); if (w) shareWorkout(w); return; }
   if (!e.target.closest('.x')) return;
   const s = S.sessions.find(x => x.id === e.target.closest('li').dataset.id); if (!s) return;
   if (!(await ask(`Delete this workout from ${s.date}? Its ${fmt(s.xp)} XP will be taken back.`, 'Delete'))) return;
