@@ -129,6 +129,7 @@ h3{margin:18px 0 8px;font-size:16px}
 .daily .pbar span{display:block;height:100%;background:var(--yellow)}
 .daily.done{border-left-color:var(--green)}.daily.done .pbar span{background:var(--green)}
 .dacts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.boost{margin-top:6px;font-size:14px;font-weight:600;color:light-dark(#8a5a00,#f2c14e)}
 @media(max-width:620px){.dacts{flex-direction:row;flex-wrap:wrap}}
 .dacts .link{font-size:14px}
 .streak{display:inline-flex;align-items:center;gap:6px;font-weight:700}
@@ -530,6 +531,7 @@ tr.live td{font-style:italic}
     <ul>
       <li>Hit the target <b>that day</b> and every rep of that exercise you log that day pays a <b>1.1× XP multiplier</b>, including reps beyond the target.</li>
       <li>Every day in a row you complete it adds another <b>0.1×</b>: 1.1× on day one, 1.2× on day two, 1.3× on day three, and so on.</li>
+      <li><b>Catch-up boost:</b> if your multiplier is below the highest one among the other players, finishing today grows yours by <b>+0.2×</b> instead of +0.1×, or <b>+0.3×</b> if you're 1.0× or more behind. The daily card tells you when the boost is on. Once you catch the leader, you're back to +0.1× a day.</li>
       <li>Miss a day and your streak resets, and the next challenge starts again at 1.1×.</li>
       <li>Only workouts logged on the day itself count, so you can't backdate your way into a streak.</li>
       <li>Targets are based on what you usually log for that exercise, so they grow with you.</li>
@@ -788,7 +790,7 @@ function celebrate(from, to) {
   $('lvlup').classList.add('open'); $('luOk').focus();
   confetti(newTier ? 260 : 140, tc);
 }
-$('luOk').onclick = () => $('lvlup').classList.remove('open');
+$('luOk').onclick = () => { $('lvlup').classList.remove('open'); afterModal(); };
 function confetti(n, accent) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = $('confetti'), x = c.getContext('2d'); c.hidden = false;
@@ -804,11 +806,17 @@ function confetti(n, accent) {
   requestAnimationFrame(step);
 }
 const lvlSnap = () => ({ l: levelInfo(seasonXp(S)).level, p: prestigeInfo(totalXp(S)).level });
+// Celebrations wait their turn: a season level-up and a prestige rank-up from the same workout
+// each get their own screen, one after the other.
+const CELEB_Q = [];
+function queueCeleb(fn) { CELEB_Q.push(fn); nextCeleb(); }
+function nextCeleb() { if (anyModalOpen()) return false; const f = CELEB_Q.shift(); if (!f) return false; f(); return true; }
+const afterModal = () => setTimeout(() => { if (!nextCeleb()) maybeAnnounce(); }, 300);
 function afterXp(before) {
-  const now = lvlSnap();
-  if (now.p > before.p) { celebratePrestige(before.p, now.p); if (now.l > before.l) setTimeout(() => toast(`Season level up! You're now level ${now.l}, ${titleOf(now.l)}.`), 600); return true; }
-  if (now.l > before.l) { celebrate(before.l, now.l); return true; }
-  return false;
+  const now = lvlSnap(); let any = false;
+  if (now.l > before.l) { queueCeleb(() => celebrate(before.l, now.l)); any = true; }
+  if (now.p > before.p) { queueCeleb(() => celebratePrestige(before.p, now.p)); any = true; }
+  return any;
 }
 
 /* ---------- pages ---------- */
@@ -1312,7 +1320,7 @@ function announce(kick, art, title, text) {
   $('anTitle').style.fontFamily = ''; $('anKick').style.color = ''; $('anKick').textContent = kick; $('anArt').innerHTML = art; $('anTitle').textContent = title; $('anText').textContent = text;
   $('announce').classList.add('open'); $('anOk').focus();
 }
-$('anOk').onclick = () => { $('announce').classList.remove('open'); setTimeout(maybeAnnounce, 300); };
+$('anOk').onclick = () => { $('announce').classList.remove('open'); afterModal(); };
 function maybeAnnounce() {
   if (!raceReady || anyModalOpen()) return;
   const rec = REC || allRecords(), n = curSeason(), ws = weekStart();
@@ -1686,26 +1694,43 @@ const loggedOnDay = (s, date, exId) => s.sessions.filter(x => !x.bonus && x.date
 const dailyAmount = (s, date) => { const c = s.daily?.days?.[date]; return c ? loggedOnDay(s, date, c.exId).reduce((t, i) => t + (+i.amount || 0), 0) : 0; };
 const dailyDone = (s, date) => { const c = s.daily?.days?.[date]; return !!c && dailyAmount(s, date) >= c.target; };
 function streakBefore(s, date) { let n = 0, d = dayBefore(date); while (dailyDone(s, d) && n < 3660) { n++; d = dayBefore(d); } return n; }
-const multFor = (s, date) => Math.max(1, Math.round((DAILY_BASE + DAILY_STEP * (streakBefore(s, date) - (s.daily?.days?.[date]?.rerolls || 0))) * 10) / 10);
+// Catch-up: finish your daily challenge while your multiplier is below the highest among the other
+// players and tomorrow's goes up +0.2x instead of +0.1x (+0.3x when 1.0x or more behind). The step
+// is locked in on the day you finish (days[date].step); older days without one count as +0.1x.
+const CATCHUP_STEP = 0.2, CATCHUP_BIG = 0.3, CATCHUP_BIG_GAP = 1.0;
+const stepOf = (s, d) => +(s.daily?.days?.[d]?.step) || DAILY_STEP;
+function baseMult(s, date) { let m = DAILY_BASE, d = dayBefore(date), n = 0; while (dailyDone(s, d) && n < 3660) { m += stepOf(s, d); d = dayBefore(d); n++; } return Math.round(m * 10) / 10; }
+const multFor = (s, date) => Math.max(1, Math.round((baseMult(s, date) - DAILY_STEP * (s.daily?.days?.[date]?.rerolls || 0)) * 10) / 10);
+function leaderMult(date) { let m = 0, who = ''; for (const p of others()) { const v = baseMult(clean(p.state), date); if (v > m) { m = v; who = p.name; } } return { m, who }; }
+function catchupStep(date) {
+  const L = leaderMult(date), gap = Math.round((L.m - baseMult(S, date)) * 10) / 10;
+  return { step: gap >= CATCHUP_BIG_GAP ? CATCHUP_BIG : gap > 0 ? CATCHUP_STEP : DAILY_STEP, gap, lead: L.m, who: L.who };
+}
 // What tomorrow pays if today's challenge gets done (today's rerolls don't carry over).
-const nextMult = (s, date) => Math.round((DAILY_BASE + DAILY_STEP * (streakBefore(s, date) + 1)) * 10) / 10;
+const nextMult = (s, date) => Math.round((baseMult(s, date) + (dailyDone(s, date) ? stepOf(s, date) : catchupStep(date).step)) * 10) / 10;
 // Current streak: counts today if done, otherwise stays alive through today from yesterday.
 function streakOf(s) { const t = todayStr(); return dailyDone(s, t) ? streakBefore(s, t) + 1 : streakBefore(s, t); }
 let lastDailyMsg = '';
 function settleDaily() {
   const t = todayStr(), c = dailyFor(t); lastDailyMsg = '';
   const i = S.sessions.findIndex(x => x.dailyFor === t);
-  if (!c || !dailyDone(S, t)) { if (i >= 0) S.sessions.splice(i, 1); return; }
+  if (!c || !dailyDone(S, t)) { if (i >= 0) S.sessions.splice(i, 1); if (c) delete c.step; return; }
+  if (c.step === undefined) c.step = catchupStep(t).step;   // lock in today's growth (catch-up or normal)
   const m = multFor(S, t), base = loggedOnDay(S, t, c.exId).reduce((a, x) => a + (+x.xp || 0), 0), bonus = Math.round(base * (m - 1));
   const item = { name: `Daily challenge: ${m.toFixed(1)}× XP on ${c.exName}`, unit: '', amount: 0, xp: bonus };
   if (i >= 0) { S.sessions[i].items = [item]; S.sessions[i].xp = bonus; return; }
   S.sessions.push({ id: 'd' + Date.now().toString(36), date: t, bonus: true, dailyFor: t, items: [item], xp: bonus, loggedAt: Date.now() });
-  lastDailyMsg = `Daily challenge complete! ${m.toFixed(1)}× XP (+${fmt(bonus)}). Streak: ${streakOf(S)} day${streakOf(S) === 1 ? '' : 's'}.`;
+  lastDailyMsg = `Daily challenge complete! ${m.toFixed(1)}× XP (+${fmt(bonus)}). Streak: ${streakOf(S)} day${streakOf(S) === 1 ? '' : 's'}.` + (c.step > DAILY_STEP ? ` Catch-up boost: tomorrow pays ${nextMult(S, t).toFixed(1)}×.` : '');
 }
 function startDaily(c) {
   const ex = exById(c.exId); if (!ex) return;
   location.hash = '#log';
   setTimeout(() => { pick(ex); $('amtVal').value = amt(Math.max(c.target - dailyAmount(S, todayStr()), 1)); updAmt(); }, 50);
+}
+function boostLine(t, done) {
+  if (done) return stepOf(S, t) > DAILY_STEP ? `<div class="boost">Catch-up boost locked in: +${stepOf(S, t).toFixed(1)}× for tomorrow.</div>` : '';
+  const cu = catchupStep(t);
+  return cu.step > DAILY_STEP ? `<div class="boost">Catch-up boost: ${esc(cu.who)} is at ${cu.lead.toFixed(1)}×. Finish today and your multiplier grows +${cu.step.toFixed(1)}× instead of +0.1×.</div>` : '';
 }
 function renderDaily() {
   const t = todayStr(), c = dailyFor(t), box = $('daily');
@@ -1723,7 +1748,7 @@ function renderDaily() {
     ? `Done! Every ${esc(c.exName)} rep you log today pays ${m.toFixed(1)}×. Tomorrow's challenge pays ${nextMult(S, t).toFixed(1)}×.`
     : `${esc(amt(have))} / ${esc(amt(c.target))} ${u} so far. Log it today for ${m.toFixed(1)}× XP on all your ${esc(c.exName)} today.`) +
     (rr ? ` <span class="muted">(${rr} reroll${rr === 1 ? '' : 's'}: −${(rr * DAILY_STEP).toFixed(1)}× today)</span>` : '') +
-    ` <span class="streak">${FLAME} ${st} day streak</span>`;
+    ` <span class="streak">${FLAME} ${st} day streak</span>` + boostLine(t, done);
   const canRoll = !done && dailyPool().filter(e => e.id !== c.exId).length > 0;
   $('dGo').hidden = done; $('dRoll').hidden = !canRoll; $('dSkip').hidden = done;
   $('dRoll').textContent = m > 1 ? 'Reroll · −0.1×' : 'Reroll · no bonus left';
@@ -1735,7 +1760,9 @@ function fillDailyPop() {
   $('dpMult').textContent = m.toFixed(1) + '×';
   $('dpWhat').textContent = `${amt(c.target)} ${UNITS[c.unit] || ''} of ${c.exName}`;
   $('dpInfo').textContent = `Finish it today and every ${c.exName} rep you log today earns ${m.toFixed(1)}× XP.`;
-  $('dpStreak').textContent = st ? `You're on a ${st} day streak. Keep it alive and tomorrow pays ${nextMult(S, t).toFixed(1)}×.` : 'Start a streak: each day in a row adds another 0.1× to the multiplier.';
+  const cu = catchupStep(t);
+  $('dpStreak').textContent = (st ? `You're on a ${st} day streak. Keep it alive and tomorrow pays ${nextMult(S, t).toFixed(1)}×.` : `Start a streak: finish today and tomorrow pays ${nextMult(S, t).toFixed(1)}×.`) +
+    (cu.step > DAILY_STEP ? ` Catch-up boost: ${cu.who} is at ${cu.lead.toFixed(1)}×, so yours grows +${cu.step.toFixed(1)}× today.` : '');
   $('dpRoll').hidden = dailyPool().filter(e => e.id !== c.exId).length === 0;
   $('dpRoll').textContent = m > 1 ? 'Reroll · −0.1×' : 'Reroll · no bonus left';
   return true;
@@ -1747,7 +1774,7 @@ function maybeDailyPopup() {
   lsSet(LS_DAILY_SEEN, t);
   if (fillDailyPop()) { $('dailyPop').classList.add('open'); $('dpGo').focus(); }
 }
-$('dpLater').onclick = () => $('dailyPop').classList.remove('open');
+$('dpLater').onclick = () => { $('dailyPop').classList.remove('open'); setTimeout(nextCeleb, 300); };
 $('dpGo').onclick = () => { $('dailyPop').classList.remove('open'); const c = dailyFor(todayStr()); if (c) startDaily(c); };
 $('dGo').onclick = () => { const c = dailyFor(todayStr()); if (c) startDaily(c); };
 $('dRoll').onclick = $('dpRoll').onclick = rerollDaily;

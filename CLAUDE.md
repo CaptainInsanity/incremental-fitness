@@ -19,7 +19,8 @@ free Spark plan) for the shared leaderboard, exercises and challenges.
 - Units (`UNIT_XP`): reps, minutes and seconds are 1 XP each, steps 0.01 XP (100 steps = 1 XP), times
   the player's 1-10 difficulty. `firestore.rules` lists the allowed units.
 - XP sources: logged workouts, friend-challenge 1.5x bonus, daily challenge streak multiplier
-  (1.1x + 0.1x per consecutive day, same-day logging only; each paid reroll takes 0.1x off that
+  (1.1x + 0.1x per consecutive day, or +0.2x / +0.3x catch-up when behind the highest other player
+  by >0 / >=1.0x, locked in per day as `days[date].step`; same-day logging only; each paid reroll takes 0.1x off that
   day's multiplier, floor 1.0x; exercises in `S.daily.skip` are never picked and skipping today's
   exercise rerolls for free).
 
@@ -34,6 +35,7 @@ free Spark plan) for the shared leaderboard, exercises and challenges.
   `FIREBASE_SERVICE_ACCOUNT` repo secret). Any new collection or field needs a rules change.
 - Players are keyed by a permanent player id in their save (`S.pid` + `S.secret`), not by the
   Firebase sign-in, so reloads and new devices keep one leaderboard entry.
+- Level-up screens go through a queue (`queueCeleb`), so several at once show one after another.
 - Players without a name are hidden from the leaderboard, race and challenge list.
 - Test locally in headless Chromium with the Firebase SDK stubbed (route
   `https://www.gstatic.com/firebasejs/**` to small fake app/auth/firestore modules).
